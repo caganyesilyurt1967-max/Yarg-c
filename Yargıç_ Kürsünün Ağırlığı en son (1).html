@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Yargıç: Kürsünün Ağırlığı</title>
+<meta name="claude:search" content="Tarayıcıda oynanan 3D mahkeme oyunu. Yargıç kürsüsünden davacı ve sanığı sorgular, kamera kayıtları, deliller ve parmak izlerini incelersin, yasa maddesi ve ceza seçersin. Hatalı kararlar tutuklanma barını doldurur. Three.js ile yapılmış, Türkçe, altı kademeli dava.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&family=Source+Sans+3:wght@400;600&display=swap">
+<style>
+:root{--w:#1c110a;--w2:#2e1b10;--g:#c9a24b;--p:#f1e6cf;--r:#c0392b;--ok:#6fae6b;box-sizing:border-box;color-scheme:dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#0b0705;color:var(--p);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;margin:0 0 .4em;color:var(--g)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.ui{position:fixed;z-index:5}
+#hud{top:env(safe-area-inset-top,0px);left:0;right:0;display:flex;gap:16px;flex-wrap:wrap;align-items:center;padding:10px 14px;background:linear-gradient(#0b0705ee,#0b070500)}
+#hud .t{font-family:"Cormorant Garamond",Georgia,serif;font-size:1.25rem;color:var(--g);flex:1 1 180px}
+.m{flex:1 1 190px;font-size:.85rem}
+.bar{height:12px;border:1px solid var(--g);background:#0008;border-radius:2px;overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;width:0;transition:width .8s}
+#rk{background:linear-gradient(90deg,#b8862b,var(--r))}#rp{background:linear-gradient(90deg,#4f7d4c,var(--ok))}
+#warn{top:84px;left:50%;transform:translateX(-50%);background:#7a1a12ee;border:1px solid var(--r);padding:6px 16px;display:none;text-align:center;font-weight:600}
+#say{left:50%;bottom:76px;transform:translateX(-50%);width:min(680px,94vw);background:#1c110aee;border:1px solid var(--g);padding:10px 16px;display:none}
+#say b{color:var(--g);font-family:"Cormorant Garamond",Georgia,serif;font-size:1.15rem}
+#qs{left:12px;bottom:76px;width:min(340px,92vw);max-height:46vh;overflow:auto;background:#1c110af2;border:1px solid var(--g);padding:10px;display:none}
+#qs button{display:block;width:100%;text-align:left;margin:4px 0}
+#bar{bottom:env(safe-area-inset-bottom,0px);left:0;right:0;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:10px;background:linear-gradient(#0b070500,#0b0705f0)}
+button{font:inherit;color:var(--p);background:var(--w2);border:1px solid var(--g);padding:7px 14px;cursor:pointer;border-radius:2px}
+button:hover{background:#4a2c18}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+button.go{background:var(--g);color:#1c110a;font-weight:600}button.done{opacity:.5;text-decoration:line-through}
+#tip{position:fixed;z-index:6;pointer-events:none;background:#000b;border:1px solid var(--g);padding:2px 8px;font-size:.85rem;display:none}
+#pn{inset:0;display:none;align-items:center;justify-content:center;background:#0008;padding:10px}
+#pn .box{width:min(720px,100%);max-height:84vh;overflow:auto;background:linear-gradient(#2e1b10f2,#1c110af8);border:2px solid var(--g);padding:20px 24px;box-shadow:0 0 40px #000}
+.x{float:right}
+.card{border-left:3px solid var(--g);background:#0004;padding:8px 12px;margin:8px 0}
+.tag{color:var(--g);font-weight:600}
+.cf{color:#ff9d8f}
+label.o{display:block;border:1px solid #c9a24b66;padding:7px 10px;margin:5px 0;cursor:pointer}
+label.o:has(input:checked){background:#c9a24b33;border-color:var(--g)}
+select,input[type=text]{width:100%;font:inherit;padding:7px;background:#0b0705;color:var(--p);border:1px solid var(--g)}
+#vig{inset:0;pointer-events:none;box-shadow:inset 0 0 160px #c0392b;opacity:0;transition:opacity 1.5s;z-index:4}
+#end,#intro{inset:0;z-index:20;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
+#intro{background:radial-gradient(#2e1b10,#0b0705)}#end{background:#000;display:none;overflow:auto}
+#end .in,#intro .in{max-width:640px}
+#end h1{color:var(--r);font-size:3.4rem}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="vig" class="ui"></div>
+<div id="hud" class="ui"><div class="t" id="ct"></div>
+<div class="m">Tutuklanma / Soruşturma <b id="rkv">%0</b><div class="bar"><i id="rk"></i></div></div>
+<div class="m">Adalet İtibarı <b id="rpv">%50</b><div class="bar"><i id="rp"></i></div></div></div>
+<div id="warn" class="ui">Adalet Müfettişleri Dosyalarını İnceliyor</div>
+<div id="tip"></div>
+<div id="qs" class="ui"></div>
+<div id="say" class="ui"></div>
+<div id="bar" class="ui">
+<button data-f="hall">Salon</button><button data-f="p">Davacıyı Sorgula</button><button data-f="d">Sanığı Sorgula</button><button data-f="file">Dava Dosyası</button><button data-f="ev">Deliller</button><button data-f="law">Kanunname</button><button class="go" data-f="vd">Karar Ver</button></div>
+<div id="pn" class="ui"><div class="box" id="pb"></div></div>
+<div id="intro"><div class="in"><h1>Yargıç: Kürsünün Ağırlığı</h1>
+<p>Kürsüye otur. Her davada tarafları sorgula, kamera kayıtlarını, fiziksel delilleri ve parmak izlerini incele, sonra karar türünü ve dayanak yasa maddesini seç.</p>
+<p>Hukuksuz, delilsiz ya da fazla hafif kararlar tutuklanma barını doldurur. Bar %100’e ulaşırsa tutuklanırsın. Kürsüdeki nesnelere tıklayarak da odaklanabilirsin.</p>
+<button class="go" id="start">Duruşmayı Başlat</button></div></div>
+<div id="end"><div class="in" id="ei"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const LAWS=[
+["M1","Huzuru Bozma","Gece 22.00–07.00 arasında başkalarının huzurunu kasten bozan kişi adli para cezası alır."],
+["M2","Kamu Malına Zarar","Kamu malına kasten zarar veren, zararı tazmin eder; zarar büyükse hapis de verilebilir."],
+["M3","Hırsızlık","Başkasının taşınır malını rızasız alan kişi; küçük değerde ve iade halinde adli para cezası alır."],
+["M4","Güveni Kötüye Kullanma","Kendisine emanet edilen malı zimmetine geçiren kişi hapis cezası alır."],
+["M5","Sahtecilik","Gerçeğe aykırı belge düzenleyen veya kullanan kişi hapis cezası alır."],
+["M6","Kasten Yaralama","Başkasını kasten yaralayan kişi hapis ve tazminatla cezalandırılır."],
+["M7","Şüpheden Sanık Yararlanır","Suçun işlendiği kesin delille ispatlanamazsa ya da delil sanığı göstermiyorsa karar beraattır."],
+["M8","Delil Karartma","Delili yok eden, gizleyen veya silen kişinin cezası artırılır."],
+["M9","Ağırlaştırıcı Nedenler","Tasarlama, örgütlü işleme veya kamu güvenliğini tehlikeye atma varsa ağırlaştırılmış ceza verilir. Yalnızca bu şartlarda uygulanır."],
+["M10","İftira","Bile bile haksız suçlama yapan ya da sahte delil sunan kişi sorumlu olur; suçlanan beraat eder."]];
+const VT=["Beraat","Adli Para / Hafif Ceza","Hapis / Tazminat","Ağırlaştırılmış Ceza"];
+const C=[
+{t:"Ofis Dolabı Hırsızlığı",ch:"Hırsızlık",ask:"Adli para ve iade",pl:"Selin (Muhasebe)",df:"Kemal (Satın alma)",v:1,l:"M3",
+sum:"Selin, dolabından telefonunun kaybolduğunu söylüyor. Telefon Kemal’in çantasından çıktı.",
+e:"Küçük değerli, iade edilmiş mal: M3 ve adli para. Ağırlaştırıcı neden yok.",
+ev:[["cctv","13:02 Koridor Kamerası: Kemal, Selin’in dolabının önünde. 13:04: çantasıyla çıkıyor.","Kemal 13:00’da yemekhanede olduğunu söylemişti; kayıt çelişiyor."],
+["phys","Kemal’in çantasından çıkan telefon Selin’e ait.","Kılıfta Selin’in adı yazıyor; ‘buldum’ savunması zayıf."],
+["fp","Dolap kolunda Kemal’in parmak izi.","Kemal dolaba hiç dokunmadığını söylemişti."]],
+q:[["d","Kamera kaydındaki saatte neredeydin?","Yemekhanedeydim, kimseyle görüşmedim.","⚠ Yemekhane beyanı 13:02 kamera kaydıyla çelişiyor.",0],
+["d","Telefon neden çantandaydı?","Koridorda buldum, sahibine verecektim.","Telefon kılıfında isim var; savunma kaçamak.",1],
+["d","Parmak izinin dolap kolunda ne işi var?","…Tamam, açtım ama almaya niyetim yoktu.","⚠ Dolaba dokunmadığı iddiasından döndü; kısmen itiraf etti.",2],
+["p","Telefonu en son ne zaman gördün?","Öğle arasında dolabıma koydum.","Dolabın kilidi bozukmuş; bu, niyet sorusunu değiştirmiyor.",null]]},
+{t:"Gece Müzik Şikâyeti",ch:"Huzuru bozma",ask:"Adli para",pl:"Nuri (Komşu)",df:"Deniz (Öğrenci)",v:0,l:"M7",
+sum:"Nuri, gece yarısı yüksek müzik yüzünden Deniz’i şikâyet ediyor.",
+e:"Ses kaynağı 4C dairesiydi, Deniz evde bile değildi. M7 gereği beraat.",
+ev:[["cctv","23:10 Giriş Kamerası: Deniz binadan çıkıyor. 23:45: 4C dairesine kalabalık giriyor.","Deniz olay anında binada değil."],
+["phys","Ses ölçüm kaydı: 23:40’ta 82 dB, kaynak yönü 4C.","Ölçüm, Deniz’in dairesini göstermiyor."],
+["fp","Deniz’in hoparlöründe toz tabakası, fişi çekik.","Hoparlör günlerdir kullanılmamış."]],
+q:[["d","23:40’ta neredeydin?","Arkadaşımın evindeydim, 23:10’dan beri.","Kamera 23:10 çıkışını doğruluyor.",0],
+["d","Hoparlörünü en son ne zaman kullandın?","Hafta başında, fişi çekili.","Hoparlörde toz var; beyanı tutarlı.",2],
+["p","Sesin geldiği yönü nasıl belirledin?","Duvardan geldi sandım, daire numarasına bakmadım.","⚠ Davacı kaynağı doğrulamamış.",1],
+["p","Başka bir komşuya sordun mu?","Hayır, doğrudan Deniz’i suçladım.","Şikâyet varsayıma dayanıyor.",null]]},
+{t:"Otobüs Durağı Camı",ch:"Kamu malına zarar",ask:"Tazminat",pl:"Orhan (Zabıta)",df:"Berk (19, Öğrenci)",v:2,l:"M2",
+sum:"Gece durağın camı taşla kırıldı. Hasar 18.000 TL.",
+e:"Kasıt ve zarar ispatlı, örgütlenme yok. M2 ile hapis/tazminat doğru karar; ağırlaştırma haksız olurdu.",
+ev:[["cctv","02:14 Durak Kamerası: kapüşonlu biri taş atıyor. 02:17 Arka Sokak: aynı kişi koşuyor.","Boy ve mont Berk’le uyuşuyor."],
+["phys","Olay yerinde taş ve Berk’in marka eldiveninden kopan parça.","Parça Berk’in eldiveniyle eşleşti."],
+["fp","Camda parmak izi yok, eldiven izi var.","Eldivenli çalışma kasıt gösterir ama örgütlü değil."]],
+q:[["d","02:14’te neredeydin?","Evdeydim, uyuyordum.","⚠ Ev beyanı kamera kaydıyla çelişiyor.",0],
+["d","Eldivenin parçası neden olay yerinde?","Eldivenimi önceki gün kaybetmiştim.","⚠ ‘Kaybettim’ beyanı eşleşme sonucuyla çelişiyor.",1],
+["d","Camda neden iz yok?","Ben dokunmadım zaten.","Eldivenle çalışılmış; kasıt var.",2],
+["p","Hasarı kim fark etti?","06:00’da görevli fark etti, hasar 18 bin TL.","Hasar belgeli; tazminat ölçüsü belli.",null]]},
+{t:"Sahte Fatura Zimmeti",ch:"Güveni kötüye kullanma",ask:"Hapis",pl:"Ferit (Müdür)",df:"Aylin (Muhasebeci)",v:0,l:"M10",
+sum:"Ferit, Aylin’in sahte faturayla para çektiğini iddia ediyor.",
+e:"Fatura sahte ve Ferit’in izini taşıyor: Aylin beraat eder, dayanak M10.",
+ev:[["cctv","22:48 Ofis: Ferit, Aylin’in bilgisayarında. 22:55: yazıcıdan çıktı alıyor. Aylin 19:00’da çıkmış.","Aylin olay saatinde ofiste değil."],
+["phys","Fatura fotokopisi 12 Mart tarihli, ama kâğıt ve gönderi damgası 15 Mart.","Tarih sonradan uydurulmuş: sahte belge."],
+["fp","Faturada Ferit’in parmak izi var, Aylin’inki yok.","Fatura Ferit’in elinden geçmiş."]],
+q:[["d","Faturayı hiç gördün mü?","İlk kez bugün duruşmada gördüm.","Faturada izi yok; beyanı tutarlı.",2],
+["d","22:48’de neredeydin?","Evde, 19:00’dan beri.","Kamera 19:00 çıkışını doğruluyor.",0],
+["p","Faturayı nereden aldın?","Arşivden çıkardım.","⚠ Arşiv kaydında bu fatura yok.",1],
+["p","Aylin’i neden zimmetle suçladın?","Hesaplar tutmuyordu, o sorumluydu.","⚠ Davacı sahte belge sunmuş olabilir.",null]]},
+{t:"Bar Kavgası",ch:"Kasten yaralama",ask:"Hapis ve tazminat",pl:"Cem (Yaralı)",df:"Emre (Müşteri)",v:2,l:"M6",
+sum:"Cem, Tolga’nın şişeyle yaraladığını söylüyor. Savcılık ise Emre’yi sanık yaptı.",
+e:"Düzeltilmiş saatle Tolga dışarıda, şişede Emre’nin izi var. M6, hapis/tazminat. Ağırlaştırıcı neden yok.",
+ev:[["cctv","01:48 (kamera saati) Tolga ile Cem tartışıyor; 01:55 şişe kırılıyor. Not: sunucu saati 7 dk geri.","Gerçek saatle Tolga 01:47’de barı terk etmiş, kavga 01:55’te."],
+["phys","Kırık şişe boynu, Cem’in yarasıyla uyumlu.","Şişe, yara izini açıklıyor."],
+["fp","Şişe boynunda Emre’nin parmak izi, Tolga’nınki yok.","İz, ‘kenara koydum’ beyanıyla örtüşmeyen bir kavrama gösteriyor."]],
+q:[["d","01:55’te neredeydin?","Barda oturuyordum, kavgayı görmedim.","⚠ Düzeltilmiş saatle barda ve kavga anında yakında.",0],
+["d","Şişede parmak izin neden var?","Masadan alıp kenara koymuştum.","⚠ Kavrama izi ‘kenara koydum’ ile örtüşmüyor.",2],
+["d","Kavga öncesi Tolga ile konuştun mu?","Evet, Cem’in onu tahrik ettiğini söyledim.","Tolga’yı yönlendirmiş; fiili kendisi işlemiş görünüyor.",null],
+["p","Seni kim yaraladı?","Karanlıktı, Tolga sandım.","⚠ Davacı yüzü net görmemiş; Tolga o sırada dışarıda.",1]]},
+{t:"Depo Yangını",ch:"Sigorta dolandırıcılığı ve kamu güvenliği",ask:"Ağır hapis",pl:"Mine (Sigorta Müfettişi)",df:"Halil (Depo Sahibi)",v:3,l:"M9",
+sum:"Depo yandı, komşu depo da zarar gördü, iki çalışan hastanelik oldu.",
+e:"Tasarlama, delil karartma ve kamu güvenliğini tehlikeye atma: M9 ile ağırlaştırılmış ceza şart.",
+ev:[["cctv","03:02 Arka Kapı: Halil bidonlarla giriyor. 03:10 alarm devre dışı. 03:25 yangın başlıyor.","Alarm bilerek kapatıldı; eylem planlı."],
+["phys","Poliçe yangından 14 gün önce üç katına çıkarılmış; çöpte yanıcı sıvı faturası.","Poliçe artışı tasarlamaya işaret ediyor."],
+["fp","Alarm panosunda silinmiş izler, bidonlarda Halil’in eldivenli izi.","Delil karartma (M8) ve tasarlama: ağırlaştırıcı."]],
+q:[["d","03:02’de depoda ne yapıyordun?","Hiç gitmedim, evdeydim.","⚠ Arka kapı kaydıyla çelişiyor.",0],
+["d","Poliçe neden artırıldı?","Yenileme zamanıydı, rastlantı.","⚠ Artış yangından 14 gün önce.",1],
+["d","Alarm panosundaki silinmiş izler?","Temizlik yapıldı.","⚠ Silinmiş izler: delil karartma.",2],
+["p","Yangından kim zarar gördü?","Komşu depo yandı, iki çalışan hastaneye kaldırıldı.","Kamu güvenliği tehlikeye girmiş; M9 şartı oluşuyor.",null]]}];
+
+/* ---- state ---- */
+let risk=0,rep=50,ci=0,asked=new Set(),unl=new Set(),notes=[],wrong=[],over=false,talk=null,talkT=0,gavelT=-1;
+/* ---- audio ---- */
+let au;function A(){if(!au)try{au=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}return au}
+function tone(f,d,ty,v,t0){const a=A();if(!a)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+(t0||0);o.type=ty||"sine";o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(30,f/3),t+d);g.gain.setValueAtTime(v||.2,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d)}
+function thud(){tone(150,.25,"triangle",.7);tone(80,.35,"sine",.6);const a=A();if(!a)return;const n=a.createBuffer(1,a.sampleRate*.08,a.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);const s=a.createBufferSource(),g=a.createGain();s.buffer=n;g.gain.value=.5;s.connect(g);g.connect(a.destination);s.start()}
+const click=()=>tone(600,.06,"square",.05);
+const bad=()=>{tone(110,.6,"sawtooth",.15);tone(104,.6,"sawtooth",.15,.1)};
+const good=()=>{tone(523,.25,"sine",.15);tone(659,.3,"sine",.15,.12)};
+
+/* ---- scene ---- */
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;document.body.prepend(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color(0x0b0705);S.fog=new THREE.FogExp2(0x0b0705,.04);
+const cam=new THREE.PerspectiveCamera(55,1,.1,80);
+const M=(c,r)=>new THREE.MeshStandardMaterial({color:c,roughness:r||.75});
+const wal=M(0x3b2314),wal2=M(0x2a180d),gold=new THREE.MeshStandardMaterial({color:0xc9a24b,metalness:.7,roughness:.35});
+function box(w,h,d,m,x,y,z,p){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;(p||S).add(o);return o}
+S.add(new THREE.AmbientLight(0x5a4630,.55));
+const spot=new THREE.SpotLight(0xffe0a0,1.6,40,.7,.5);spot.position.set(0,12,2);spot.target.position.set(0,0,-1);spot.castShadow=true;S.add(spot,spot.target);
+const lampL=new THREE.PointLight(0xffb060,.6,14);lampL.position.set(-5,4,-3);const lampR=lampL.clone();lampR.position.x=5;S.add(lampL,lampR);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,40),M(0x1d1209,.5));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;S.add(floor);
+box(30,12,.5,wal2,0,6,-13);box(.5,12,30,wal2,-12,6,0);box(.5,12,30,wal2,12,6,0);
+for(let i=-2;i<=2;i++){const c=new THREE.Mesh(new THREE.CylinderGeometry(.5,.55,11,14),M(0x4a2d19));c.position.set(i*4.5,5.5,-12);c.castShadow=true;S.add(c);box(1.4,.4,1.4,gold,i*4.5,.2,-12)}
+for(let r=0;r<2;r++)for(const s of[-1,1]){box(4,.5,.9,wal,s*6,.5,-5-r*2);box(4,1.1,.2,wal,s*6,1.1,-5.4-r*2)}
+const wm=M(0x2e1b10);
+box(10,1.2,1.5,wal,0,.6,4.5);box(10.4,.1,1.8,gold,0,1.25,4.5);box(1,2.4,.5,wal,0,1.2,3.9).visible=false;
+box(1.4,3,.4,wal,-5,1.5,5);box(1.4,3,.4,wal,5,1.5,5);box(10,2.2,.3,wal,0,2.1,10.5).visible=false;
+box(10.6,.08,.08,gold,0,.05,3.75);
+function pers(col,x){const g=new THREE.Group(),b=new THREE.Mesh(new THREE.CylinderGeometry(.42,.52,1.5,14),M(col));b.position.y=.75;b.castShadow=true;const h=new THREE.Mesh(new THREE.SphereGeometry(.3,16,12),M(0xd8b48f));h.position.y=1.85;h.castShadow=true;g.add(b,h);
+for(const e of[-.1,.1]){const o=new THREE.Mesh(new THREE.SphereGeometry(.04),M(0x111111));o.position.set(e,1.9,.27);g.add(o)}
+g.position.set(x,0,-1.5);g.userData={h,act:x<0?"p":"d",tip:x<0?"Davacı":"Sanık"};S.add(g);box(1.6,1,.5,wm,x,.5,-.5);return g}
+const P=pers(0x5b6b8a,-3),D=pers(0x8a4b3b,3);
+/* props on bench */
+function mk(act,tip,x){const g=new THREE.Group();g.position.set(x,1.3,4.3);g.userData={act,tip};S.add(g);return g}
+const fileO=mk("file","Dava Dosyası",-3);box(.9,.08,1.2,M(0x7a1f1a),0,.05,0,fileO);box(.8,.02,1.1,M(0xefe4c8),0,.1,0,fileO);
+const lawO=mk("law","Kanunname",-1);const lb=M(0x4a1c1c);const bl=box(.7,.08,1,lb,-.38,.1,0,lawO),br=box(.7,.08,1,lb,.38,.1,0,lawO);bl.rotation.z=.18;br.rotation.z=-.18;box(.6,.03,.9,M(0xefe4c8),-.36,.15,0,lawO).rotation.z=.18;box(.6,.03,.9,M(0xefe4c8),.36,.15,0,lawO).rotation.z=-.18;
+const gv=mk("vd","Hakim Tokmağı (Karar Ver)",1.2);box(.7,.12,.7,wm,0,.06,0,gv);const gh=new THREE.Group();gh.position.set(.1,.5,0);gv.add(gh);const hd=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.5,14),gold);hd.rotation.z=Math.PI/2;hd.position.x=-.35;const hl=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.8,10),M(0x5a3a22));hl.rotation.z=Math.PI/2;hl.position.x=.05;gh.add(hd,hl);gh.rotation.z=.5;
+const evO=mk("ev","Delil ve Kayıt Masası",3.2);box(1.3,.12,.8,wm,0,.06,0,evO);box(.3,.25,.25,M(0x222222),-.35,.25,0,evO);box(.25,.04,.35,M(0xefe4c8),.05,.14,0,evO);const sm=new THREE.Mesh(new THREE.SphereGeometry(.12,12,8),new THREE.MeshStandardMaterial({color:0xaaccee,metalness:.5,roughness:.2}));sm.position.set(.4,.2,0);evO.add(sm);
+const clk=[P,D,fileO,lawO,gv,evO];
+const V={hall:[[0,2.7,7.2],[0,1.4,-4]],p:[[-1.2,2.5,6.4],[-3,1.6,-1.5]],d:[[1.2,2.5,6.4],[3,1.6,-1.5]],file:[[-2,2.4,6.6],[-3,1.3,4.3]],law:[[-.5,2.4,6.6],[-1,1.3,4.3]],vd:[[.6,2.4,6.6],[1.2,1.4,4.3]],ev:[[2,2.4,6.6],[3.2,1.3,4.3]]};
+const tp=new THREE.Vector3(...V.hall[0]),tl=new THREE.Vector3(...V.hall[1]),cl=tl.clone();cam.position.copy(tp);
+function aim(k){tp.set(...V[k][0]);tl.set(...V[k][1])}
+/* ---- picking ---- */
+const ray=new THREE.Raycaster(),mv=new THREE.Vector2();
+function pick(e){mv.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mv,cam);const h=ray.intersectObjects(clk,true);for(const i of h){let o=i.object;while(o&&!o.userData.act)o=o.parent;if(o)return o}return null}
+R.domElement.addEventListener("pointermove",e=>{const o=pick(e),t=$("#tip");R.domElement.style.cursor=o?"pointer":"default";if(o){t.style.display="block";t.style.left=e.clientX+12+"px";t.style.top=e.clientY+12+"px";t.textContent=o.userData.tip}else t.style.display="none"});
+R.domElement.addEventListener("click",e=>{const o=pick(e);if(o)act(o.userData.act)});
+/* ---- UI ---- */
+function hud(){$("#rk").style.width=risk+"%";$("#rp").style.width=rep+"%";$("#rkv").textContent="%"+risk;$("#rpv").textContent="%"+rep;
+const w=risk>50&&!over;$("#warn").style.display=w?"block":"none";$("#vig").style.opacity=w?.6:0;spot.color.set(w?0xffa080:0xffe0a0);S.fog.color.set(w?0x180705:0x0b0705)}
+function say(who,t){const s=$("#say");s.style.display="block";s.innerHTML="<b>"+who+"</b><br>"+t;if(who.startsWith(C[ci].pl.split(" ")[0]))talk=P;else if(who.startsWith(C[ci].df.split(" ")[0]))talk=D;else talk=null;talkT=3}
+function pnl(h){$("#pb").innerHTML="<button class='x' onclick='closeP()'>Kapat ✕</button>"+h;$("#pn").style.display="flex";$("#qs").style.display="none"}
+function closeP(){$("#pn").style.display="none"}
+function act(a){if(over)return;click();if(a==="hall"){closeP();$("#qs").style.display="none";aim("hall");return}aim(a);
+if(a==="p"||a==="d"){closeP();qs(a)}else{$("#qs").style.display="none";({file:pFile,law:pLaw,ev:pEv,vd:pVd})[a]()}}
+document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>act(b.dataset.f));
+addEventListener("keydown",e=>{if(e.key==="Escape")closeP()});
+function qs(w){const c=C[ci],n=w==="p"?c.pl:c.df;let h="<h3>"+(w==="p"?"Davacı: ":"Sanık: ")+n+"</h3>";
+c.q.forEach((q,i)=>{if(q[0]===w)h+="<button "+(asked.has(i)?"class='done' ":"")+"onclick='ask("+i+")'>"+q[1]+"</button>"});$("#qs").innerHTML=h;$("#qs").style.display="block"}
+function ask(i){const c=C[ci],q=c.q[i];click();asked.add(i);aim(q[0]);say(q[0]==="p"?c.pl:c.df,q[2]);if(!notes.includes(q[3]))notes.push(q[3]);if(q[4]!=null)unl.add(q[4]);qs(q[0])}
+function pFile(){const c=C[ci];pnl("<h2>Dava Dosyası</h2><div class='card'><b>"+c.t+"</b><br>Suçlama: "+c.ch+"<br>İstenen ceza: "+c.ask+"<br>Davacı: "+c.pl+" · Sanık: "+c.df+"</div><p>"+c.sum+"</p><h3>Dava Notları / Çelişkiler</h3>"+(notes.length?notes.map(n=>"<div class='card "+(n[0]==="⚠"?"cf":"")+"'>"+n+"</div>").join(""):"<p>Henüz not yok. Tarafları sorgula.</p>"))}
+function pEv(){const c=C[ci],L={cctv:"Kamera Kaydı",phys:"Fiziksel Delil",fp:"Parmak İzi / Adli İnceleme"};pnl("<h2>Delil ve Kayıt Masası</h2>"+c.ev.map((e,i)=>"<div class='card'><span class='tag'>"+L[e[0]]+"</span><br>"+e[1]+(unl.has(i)?"<br><span class='cf'>İnceleme: "+e[2]+"</span>":"<br><i>İlgili soruyu sorunca anlam kazanır.</i>")+"</div>").join(""))}
+function pLaw(){pnl("<h2>Türkçe Ceza ve Mahkeme Kanunnamesi</h2><input type='text' id='sr' placeholder='Madde ara…' aria-label='Madde ara'><div id='ll'></div>");const f=()=>{const t=$("#sr").value.toLocaleLowerCase("tr");$("#ll").innerHTML=LAWS.filter(l=>(l[0]+l[1]+l[2]).toLocaleLowerCase("tr").includes(t)).map(l=>"<div class='card'><span class='tag'>"+l[0]+" · "+l[1]+"</span><br>"+l[2]+"</div>").join("")||"<p>Sonuç yok.</p>"};$("#sr").oninput=f;f()}
+function pVd(){const c=C[ci],mx=ci>=3?3:2;let h="<h2>Karar</h2><p>"+c.t+" · İstenen: "+c.ask+"</p><h3>Karar türü</h3>";for(let i=0;i<=mx;i++)h+="<label class='o'><input type='radio' name='v' value='"+i+"'> "+VT[i]+"</label>";h+="<h3>Dayanak yasa maddesi</h3><select id='ls'>"+LAWS.map(l=>"<option value='"+l[0]+"'>"+l[0]+" · "+l[1]+"</option>").join("")+"</select><p><button class='go' onclick='decide()'>Hükmü Açıkla</button></p>";pnl(h)}
+/* ---- verdict ---- */
+function decide(){const r=document.querySelector("input[name=v]:checked");if(!r)return;const v=+r.value,l=$("#ls").value,c=C[ci];let d=0,m=[];
+if(asked.size<2){d+=10;m.push("Yeterli sorgu yapmadan karar verdin (+10)")}
+const lo=l===c.l,vo=v===c.v;
+if(vo&&lo){d-=10;m.push("Doğru delil, yasa ve ceza seviyesi (-10)")}
+else{if(!vo){if(v>c.v){const x=v===3?35:25;d+=x;m.push((v===3?"Delilsiz ağırlaştırılmış ceza kestin":"Delillerin desteklemediği ağır karar verdin")+" (+"+x+")")}else{const x=c.v>=2?25:15;d+=x;m.push((c.v>=2?"Ağır suçu örtbas edecek kadar hafif bıraktın":"Delil karşısında yetersiz karar")+" (+"+x+")")}}
+if(!lo){d+=15;m.push("Dayanak yasa maddesi hatalı (+15)")}}
+const ok=d<=0;if(ok)rep=Math.min(100,rep+12);else{rep=Math.max(0,rep-(d>20?20:10));wrong.push({n:c.t,m:"Seçimin: "+VT[v]+" / "+l+". Doğrusu: "+VT[c.v]+" / "+c.l+". "+m.join("; ")})}
+risk=Math.max(0,Math.min(100,risk+d));closeP();$("#qs").style.display="none";gavelT=0;aim("vd");hud();
+setTimeout(()=>{ok?good():bad();if(risk>=100)return fin();pnl("<h2>"+(ok?"Karar isabetli":"Karar hatalı")+"</h2><p>"+m.join("<br>")+"</p><div class='card'>"+c.e+"</div><p><button class='go' onclick='next()'>"+(ci>=C.length-1?"Görevi Tamamla":"Sonraki Dava")+"</button></p>")},900)}
+function next(){closeP();ci++;if(ci>=C.length)return fin(true);open()}
+function open(){asked=new Set();unl=new Set();notes=[];const c=C[ci];$("#ct").textContent="Dava "+(ci+1)+"/"+C.length+": "+c.t;aim("hall");hud();$("#qs").style.display="none";say("Mübaşir","Dava: "+c.t+". "+c.sum)}
+function fin(win){over=true;if(!win){spot.intensity=0;lampL.intensity=lampR.intensity=0;$("#say").style.display=$("#qs").style.display="none";bad();bad()}
+$("#end").style.display="flex";$("#end").style.background=win?"#0b0705":"#000";
+$("#ei").innerHTML=win?"<h1 style='color:var(--g)'>Görev Tamamlandı</h1><p>Tüm davaları bitirdin. Tutuklanma barın %"+risk+", itibarın %"+rep+".</p>"+(wrong.length?"<h3>Hatalı kararların</h3>"+wrong.map(w=>"<div class='card'><b>"+w.n+"</b><br>"+w.m+"</div>").join(""):"<p>Hiç hatalı karar vermedin.</p>")+"<button class='go' onclick='location.reload()'>Yeniden Başla</button>":
+"<h1>TUTUKLANDIN!</h1><p>Kendi verdiğin hukuksuz kararlar nedeniyle tutuklandın.</p><h3>Dosyalanan kararların</h3>"+wrong.map(w=>"<div class='card'><b>"+w.n+"</b><br>"+w.m+"</div>").join("")+"<button class='go' onclick='location.reload()'>Yeniden Başla</button>"}
+$("#start").onclick=()=>{A();$("#intro").style.display="none";open()};
+/* ---- loop ---- */
+function rs(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener("resize",rs);rs();
+const clock=new THREE.Clock();
+(function loop(){requestAnimationFrame(loop);const dt=clock.getDelta(),t=clock.elapsedTime;
+cam.position.lerp(tp,.05);cl.lerp(tl,.05);cam.lookAt(cl);
+[P,D].forEach(c=>{const on=talk===c&&talkT>0;c.userData.h.position.y=1.85+(on?Math.abs(Math.sin(t*12))*.06:0);c.rotation.y=Math.sin(t*.7+c.position.x)*.05});
+if(talkT>0){talkT-=dt;if(talkT<=0)talk=null}
+if(gavelT>=0){gavelT+=dt;const k=gavelT;gh.rotation.z=k<.4?.5-k*0:.5;if(k<.3)gh.rotation.z=.5-(k/.3)*.5;else gh.rotation.z=0;if(k>=.3&&k-dt<.3)thud();if(k>.8){gh.rotation.z=.5;gavelT=-1}}
+R.render(S,cam)})();
+</script>
+<script>
+/* ===== GENİŞLETME: gün, ev, bar, mafya, güvenlik, ceza aralıkları ===== */
+const courtKids=S.children.slice(),vis=courtKids.map(o=>o.visible),clkC=clk.slice();
+let dayN=1,cash=400,bank=1200,mind=70,kill=0,fam=60,secOn=false,drunk=0,bribed=0,curS="court",kw=null;
+const SAL=2500,SECP=3000,c100=x=>Math.max(0,Math.min(100,Math.round(x))),fmt=n=>"₺"+Math.round(n).toLocaleString("tr-TR"),VTX=["Beraat","Adli Para","Hapis","Ağırlaştırılmış Hapis","İdam","Adli Para + Hapis","Kamu Hizmeti (Ücretsiz Çalışma)"];
+const LR={M1:{f:[500,3000]},M2:{f:[5000,30000],y:[1,4]},M3:{f:[1000,10000],y:[1,3]},M4:{y:[2,6]},M5:{y:[2,5]},M6:{f:[10000,50000],y:[2,8]},M8:{y:[1,3]},M9:{y:[8,25]},M11:{f:[20000,200000],y:[1,5]},M12:{y:[15,30]},M13:{f:[50000,500000],y:[5,15]}};LR.M1.k=[20,100];LR.M2.k=[50,200];LR.M3.k=[40,150];
+LAWS.push(["M11","Kaçakçılık","Eşyayı gümrük denetimi dışında veya sahte evrakla sokan ya da çıkaran kişi para cezası ve hapis alır."],["M12","Vatana İhanet","Devlet sırrını yabancı güce veren veya devlet güvenliğini tehlikeye atan kişi ağırlaştırılmış hapis alır."],["M13","Yasa Dışı Madde Ticareti","Yasa dışı madde taşıyan, satan veya satışa aracılık eden kişi para cezası ve hapis alır; örgütlü yapı varsa M9 da uygulanır."]);
+LAWS.forEach(l=>{const r=LR[l[0]]||{};let s=" ";if(r.f)s+="Adli para: "+fmt(r.f[0])+"–"+fmt(r.f[1])+". ";if(r.y)s+="Hapis: "+r.y[0]+"–"+r.y[1]+" yıl. ";if(l[0]==="M9")s+="İdam: yalnızca kasten öldürmeyle sonuçlanan örgütlü suçta ve tüm deliller incelenmişse. ";if(r.k)s+="Kamu hizmeti: "+r.k[0]+"–"+r.k[1]+" saat. ";if(l[0]==="M12")s+="İdam: ölüme yol açan vatana ihanette ve tüm deliller incelenmişse. ";if(l[0]==="M7"||l[0]==="M10")s+="Ceza aralığı yok. ";l[2]+=s});
+C.push({t:"Liman Çetesi Haraç Davası",ch:"Haraç ve örgütlü şiddet",ask:"Ağır hapis",pl:"Murat (Liman Esnafı)",df:"Rıza (Çete Elebaşı)",g:1,v:3,l:"M9",sum:"Çete, liman esnafından aylık haraç topluyor. Esnaf Murat şikâyetçi.",e:"Örgütlü ve sistematik haraç: M9 kapsamında 8–25 yıl ağırlaştırılmış hapis.",
+ev:[["cctv","22:10 Liman Kamerası: Rıza’nın adamları dükkânlara giriyor. 22:30: zarflar toplanıyor.","Düzenli, örgütlü toplama."],["phys","Rıza’nın cebinden esnaf listesi ve ödeme tarihleri çıktı.","Liste planlı ve sistematik."],["fp","Zarflarda Rıza’nın parmak izi, bazılarında eldiven izi.","Elebaşı bizzat dahil."]],
+q:[["d","Zarflardaki parmak izin neden var?","Esnafla alışverişimiz var.","⚠ ‘Alışveriş’ savunması düzenli zarf listesiyle çelişiyor.",2],["d","22:30’da limanda mıydın?","Evdeydim.","⚠ Liman kamerasıyla çelişiyor.",0],["d","Elindeki liste nedir?","Müşteri listem.","⚠ Listede ödeme tarihleri ve baskı notları var.",1],["p","Neden daha önce şikâyet etmedin?","Dükkânı yakacaklarını söylediler.","Tehdit ve korkutma: örgütlü baskı.",null]]});
+C.push({t:"Kasap Davası: Mafya Cinayeti",ch:"Kasten öldürme (örgütlü)",ask:"Ağır ceza",pl:"Sevda (Maktulün Eşi)",df:"Cengiz (Mafya Babası)",g:1,cap:1,v:4,alt:3,l:"M9",sum:"Haraç vermeyen kasap otoparkta vurularak öldürüldü.",e:"Örgütlü, planlı ve ölümle sonuçlanan infaz; deliller tamamlandığı için M9 kapsamında idam veya ağırlaştırılmış hapis uygundur.",
+ev:[["cctv","01:20 Otopark: Cengiz’in aracı giriyor. 01:35 silah sesi; 01:40 araç ayrılıyor.","Cengiz olay saatinde otoparkta."],["phys","Olay yerinde araca uyan lastik izi ve 9 mm kovan.","Kovan, Cengiz’in adamının ruhsatsız silahıyla eşleşti."],["fp","Kovan ve kapı kolunda silinmiş izler; eldiven izi.","Delil karartma ve planlı infaz."]],
+q:[["d","01:30’da neredeydin?","Kumarhanedeydim.","⚠ Otopark kaydıyla çelişiyor.",0],["d","Aracın otoparkta ne işi vardı?","Araç çalınmıştı.","⚠ Çalıntı ihbarı yok.",1],["d","Kovandaki silinmiş izler?","Bilmiyorum.","⚠ Delil karartma izleri.",2],["p","Eşin neden hedef alındı?","Haraç vermeyi reddetmişti.","Motiv: haraç reddi; planlı örgütlü eylem.",null]]});
+C.push({t:"Limandan Kaçak Sigara",ch:"Kaçakçılık",ask:"Para ve hapis",pl:"Aslı (Gümrük Müfettişi)",df:"Kadir (Nakliyeci)",v:2,l:"M11",sum:"Sebze evrakıyla geçen tırdan kaçak sigara çıktı.",e:"Planlı kaçakçılık: M11, para cezası ve hapis aralığında karar uygundur.",
+ev:[["cctv","04:10 Gümrük Kapısı: Kadir’in tırı geçiyor. Evrakta ‘sebze’ yazıyor.","Evrak gerçeği yansıtmıyor."],["phys","Tırın gizli bölmesinde 4.000 karton kaçak sigara.","Bölme sigara kolisine göre yapılmış."],["fp","Karton bantlarında Kadir’in parmak izi.","Yükü bizzat sarmış."]],
+q:[["d","Evrakta neden sebze yazıyor?","Evrakı firma verdi.","⚠ Evrak Kadir’in imzasını taşıyor.",0],["d","Gizli bölme ne için?","Yedek tank sanıyordum.","⚠ Bölme sigara kolisine göre ölçülmüş.",1],["d","Bantlardaki parmak izin?","Yardım ettim, içini bilmiyordum.","⚠ ‘Bilmiyorum’ iddiası kendi yüklemesiyle çelişiyor.",2],["p","Sevkiyatı nasıl fark ettiniz?","İhbar üzerine kapıda durdurduk.","İhbar ve araç kaydı belgeli.",null]]});
+C.push({t:"Yasa Dışı Madde Ticareti",ch:"Yasa dışı madde ticareti",ask:"Para ve ağır hapis",pl:"Leyla (Komiser)",df:"Tuncay (Kartel Lideri)",g:1,v:2,l:"M13",sum:"Depoda 12 kg yasa dışı madde ve satış defteri bulundu.",e:"Ticaret ispatlı: M13 kapsamında para cezası ve hapis. Örgütlü yapı kanıtlanmadığı için ağırlaştırma haksız olurdu.",
+ev:[["cctv","23:40 Depo: Tuncay’ın adamları kolileri araca yüklüyor.","Yüklemeyi Tuncay yönetiyor."],["phys","Kolilerde 12 kg madde ve satış defteri.","Defter ay ay satışları içeriyor."],["fp","Defterde Tuncay’ın parmak izi.","Defter onun elinden geçmiş."]],
+q:[["d","23:40’ta depoda mıydın?","Hayır, evdeydim.","⚠ Depo kamerasıyla çelişiyor.",0],["d","Defter kime ait?","Muhasebe defteri.","⚠ Defter satış kaydı içeriyor.",1],["d","Defterdeki parmak izin?","Eski defterdi, dokunmuş olabilirim.","⚠ ‘Hiç görmedim’ iddiasından döndü.",2],["p","Madde nereden geliyordu?","Sınır ötesi bir sevkiyatla.","Kaçakçılık bağlantısı doğrulandı.",null]]});
+C.push({t:"Gizli Belge Sızıntısı",ch:"Vatana ihanet",ask:"Ağır ceza",pl:"Albay Selim (Savunma)",df:"Murat Kaya (Mühendis)",cap:1,v:4,alt:3,l:"M12",sum:"Gizli savunma planları yabancı bir büroya sızdırıldı; operasyonda iki asker şehit oldu.",e:"Devlet sırrı sızdırıldı ve ölümle sonuçlandı: M12 kapsamında idam veya 15–30 yıl ağırlaştırılmış hapis.",
+ev:[["cctv","02:05 Arşiv: Murat’ın kartıyla giriş; 02:20 USB çıkışı.","Murat dışında giriş yok."],["phys","USB’de şifreli savunma planları ve yabancı büroyla yazışma.","Yazışmada ödeme sözü var."],["fp","USB üzerinde Murat’ın parmak izi.","Planlı sızdırma."]],
+q:[["d","02:05’te arşivde ne arıyordun?","Arşive gitmedim.","⚠ Kart kaydıyla çelişiyor.",0],["d","USB sana mı ait?","Bilmiyorum.","⚠ USB üzerinde izi var.",2],["d","Yabancı yazışma nedir?","Tanıtım amaçlıydı.","⚠ Yazışmada ödeme ve plan var.",1],["p","Operasyonda ne oldu?","İki asker şehit oldu.","Ölümle sonuçlanan ağır vatana ihanet.",null]]});
+/* --- sahneler --- */
+const homeG=new THREE.Group(),barG=new THREE.Group(),guards=new THREE.Group();homeG.visible=barG.visible=guards.visible=false;S.add(homeG,barG,guards);
+function figure(col,sc){const g=new THREE.Group(),b=new THREE.Mesh(new THREE.CylinderGeometry(.42,.52,1.5,12),M(col)),h=new THREE.Mesh(new THREE.SphereGeometry(.3,14,10),M(0xd8b48f));b.position.y=.75;h.position.y=1.85;g.add(b,h);g.scale.setScalar(sc);return g}
+function room(g,fl,wl,lc){box(24,.2,16,M(fl,.6),0,-.1,-2,g);box(24,9,.4,M(wl),0,4.5,-7,g);box(.4,9,16,M(wl),-12,4.5,-2,g);box(.4,9,16,M(wl),12,4.5,-2,g);const l=new THREE.PointLight(lc,1.3,26);l.position.set(0,6,0);g.add(l,new THREE.AmbientLight(0x6a5238,.8))}
+room(homeG,0x4a3320,0x6b4a34,0xffd9a0);box(5,.05,3,M(0x8a2d2d),0,.03,-3,homeG);box(3.2,.8,1.2,M(0x7a3030),0,.4,-5.5,homeG);box(3.2,1,.3,M(0x7a3030),0,1.1,-6.1,homeG);
+const atmO=new THREE.Group();atmO.position.set(-4,0,-3);atmO.userData={act:"atm",tip:"ATM"};box(1.3,2.4,.8,M(0x39444d),0,1.2,0,atmO);box(.9,.7,.05,new THREE.MeshStandardMaterial({color:0x1faa55,emissive:0x1faa55,emissiveIntensity:.8}),0,1.7,.43,atmO);homeG.add(atmO);
+const kidO=figure(0xe0a040,.6);kidO.position.set(3.5,0,-2.5);kidO.userData={act:"kid",tip:"Çocuk"};box(.4,.3,.4,M(0xcc3333),.8,.15,.3,kidO);homeG.add(kidO);
+room(barG,0x2a1a12,0x241418,0xff6a9a);box(9,1.1,1.2,wal,0,.55,-1.8,barG);box(9.4,.1,1.5,gold,0,1.15,-1.8,barG);box(9,.2,.6,wal,0,2.6,-6.5,barG);box(3,.5,.1,new THREE.MeshStandardMaterial({color:0xff4f8a,emissive:0xff4f8a,emissiveIntensity:1}),0,4.5,-6.7,barG);
+for(let i=0;i<9;i++){const b=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,.7,10),new THREE.MeshStandardMaterial({color:new THREE.Color().setHSL(i/9,.6,.45),roughness:.3}));b.position.set(-3.6+i*.9,3.05,-6.5);barG.add(b)}
+for(let i=0;i<5;i++){const s=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.9,12),M(0x5a2a2a));s.position.set(-3.6+i*1.8,.45,-.4);barG.add(s)}
+const tendO=figure(0x222233,1);tendO.position.set(0,0,-3);tendO.userData={act:"drink",tip:"Barmen (içki menüsü)"};barG.add(tendO);
+[-5.8,5.8].forEach(x=>{const g=figure(0x16213a,1);g.position.set(x,0,3);guards.add(g)});
+const bar2=document.createElement("div");bar2.className="ui";bar2.style.cssText="bottom:0;left:0;right:0;display:none;gap:6px;justify-content:center;flex-wrap:wrap;padding:10px;background:linear-gradient(#0b070500,#0b0705f0)";document.body.appendChild(bar2);
+function setScene(n){curS=n;courtKids.forEach((o,i)=>o.visible=n==="court"&&vis[i]);homeG.visible=n==="home";barG.visible=n==="bar";guards.visible=n==="court"&&secOn;clk.splice(0,clk.length,...(n==="court"?clkC:n==="home"?[atmO,kidO]:[tendO]));$("#bar").style.display=n==="court"?"flex":"none";bar2.style.display=n==="court"?"none":"flex";if(n!=="court"){tp.set(0,2.4,6);tl.set(0,1.3,-3);$("#qs").style.display="none";closeP();renderBar2(n)}hud()}
+function renderBar2(n){bar2.innerHTML=n==="home"?"<button class='go' onclick='newDay()'>Yeni Gün</button><button onclick='goBar()'>Eğlence Merkezi</button><button onclick='pAtm()'>ATM</button><button onclick='saveG()'>Kaydet</button><button onclick='pShop()'>Market</button><button onclick='pKid()'>Çocuk</button><button onclick='buySec()'"+(secOn?" disabled":"")+">"+(secOn?"Güvenlik Aktif":"Güvenlik Al ("+fmt(SECP)+")")+"</button>":"<button onclick='pBar()'>İçki Menüsü</button><button class='go' onclick='setScene(\"home\")'>Eve Dön</button>"}
+VTX.push("Hapis + Kamu Hizmeti + Adli Para");
+document.head.insertAdjacentHTML("beforeend","<style>input[type=number]{width:120px;margin-left:8px;font:inherit;padding:5px;background:#0b0705;color:var(--p);border:1px solid var(--g)}</style>");
+/* --- izleyiciler --- */
+const crowd=new THREE.Group();[-1,1].forEach(s=>[-5,-7].forEach(z=>[0,1,2].forEach(i=>{if(Math.random()<.85){const g=figure(new THREE.Color().setHSL(Math.random(),.3,.3).getHex(),.7);g.position.set(s*(4.8+i*1.3),.4,z-.1);crowd.add(g)}})));S.add(crowd);courtKids.push(crowd);vis.push(true);
+/* --- kaydet / yükle --- */
+function saveG(){try{localStorage.setItem("yargic-save",JSON.stringify({ci,dayN,cash,bank,mind,kill,fam,secOn,risk,rep,wrong,debt}));say("Kayıt","Oyun kaydedildi (Gün "+dayN+").");good()}catch(e){say("Kayıt","Kayıt yapılamadı.")}}
+function loadG(){let s;try{s=JSON.parse(localStorage.getItem("yargic-save"))}catch(e){}if(!s)return;({ci,dayN,cash,bank,mind,kill,fam,secOn,risk,rep}=s);wrong=s.wrong||[];debt=s.debt||0;over=false;drunk=0;bribed=0;A();["#intro","#end"].forEach(x=>$(x).style.display="none");spot.intensity=1.6;lampL.intensity=lampR.intensity=.6;goHome()}
+function addLoad(){try{if(!localStorage.getItem("yargic-save"))return}catch(e){return}const b=document.createElement("button");b.textContent="Kaydı Yükle";b.onclick=loadG;b.style.marginLeft="8px";$("#ei").appendChild(b)}
+const _fin=window.fin;window.fin=function(w){_fin(w);addLoad()};const _endG=window.endG;window.endG=function(h,m){const r=_endG(h,m);addLoad();return r};
+try{if(localStorage.getItem("yargic-save")){const b=document.createElement("button");b.textContent="Kaydı Yükle";b.style.marginLeft="8px";b.onclick=loadG;$("#start").after(b)}}catch(e){}
+/* --- HUD --- */
+$("#hud").insertAdjacentHTML("beforeend","<div class='m'>Akıl Sağlığı <b id='mnv'></b><div class='bar'><i id='mn' style='background:linear-gradient(90deg,#3a6ea5,#7fb2e5)'></i></div></div><div class='m'>Öldürülme Riski <b id='klv'></b><div class='bar'><i id='kl' style='background:linear-gradient(90deg,#7a3a8a,#d33)'></i></div></div><div class='m' id='chip'></div>");
+const _hud=window.hud;window.hud=function(){_hud();$("#mn").style.width=mind+"%";$("#mnv").textContent="%"+mind;$("#kl").style.width=kill+"%";$("#klv").textContent="%"+kill;$("#chip").textContent="Gün "+dayN+" · Nakit "+fmt(cash)+" · Banka "+fmt(bank)+" · Aile %"+fam};
+const _act=window.act;window.act=function(a){if(over)return;if(curS==="court")return _act(a);click();({atm:pAtm,kid:pKid,drink:pBar})[a]()};
+const _open=window.open;window.open=function(){_open();if(C[ci].g){bribed=0;pnl("<h2>Rüşvet Teklifi</h2><p>Sanığın avukatı kürsüye bir zarf bıraktı: "+fmt(50000)+". Karşılığında hafif bir karar bekleniyor.</p><button onclick='brb(1)'>Kabul Et</button> <button class='go' onclick='brb(0)'>Reddet</button>")}hud()};
+function brb(y){closeP();if(y){bribed=1;cash+=50000;risk=c100(risk+20);say("Zarf","Parayı aldın; müfettişler izini sürüyor (+20 soruşturma).")}else{kill=c100(kill+(secOn?3:8));rep=c100(rep+5);say("Mübaşir","Teklifi reddettin. Çete seni not aldı: öldürülme riski arttı.")}hud();chk()}
+/* --- yardımcılar --- */
+function spend(n){if(cash+bank<n)return 0;const a=Math.min(cash,n);cash-=a;bank-=n-a;return 1}
+function endG(h,m){over=true;spot.intensity=lampL.intensity=lampR.intensity=0;bad();["#say","#qs","#pn"].forEach(s=>$(s).style.display="none");bar2.style.display="none";$("#end").style.display="flex";$("#ei").innerHTML="<h1>"+h+"</h1><p>"+m+"</p>"+wrong.map(w=>"<div class='card'><b>"+w.n+"</b><br>"+w.m+"</div>").join("")+"<button class='go' onclick='location.reload()'>Yeniden Başla</button>";return 1}
+function chk(){if(over)return 1;if(kill>=100){if(secOn){secOn=false;kill=50;guards.visible=false;say("Güvenlik","Korumaların suikast girişimini önledi! Görevleri bitti; yenisini almalısın.");hud();return 0}return endG("SUİKASTA KURBAN GİTTİN","Mafyanın hedefi oldun; kürsüden çıkarken pusuya düşürüldün.")}if(mind<=0)return endG("AKIL SAĞLIĞIN ÇÖKTÜ","Sinir krizi geçirdin ve tıbbi raporla görevden alındın.");return 0}
+const TH=["Uyuyamıyorum; kararlarım bulanıklaşıyor.","Her dosyada kendimi hatalı görüyorum.","Biraz dinlenmem lazım. Eğlence Merkezi iyi gelebilir.","Çocuğumla yeterince vakit geçirmiyorum."];
+function thought(){if(mind<40)say("Düşünce",mind<20?"Çok yorgunum… bir hata daha yaparsam çökebilirim.":TH[Math.floor(Math.random()*TH.length)])}
+const KW=[{n:"oyuncak araba",c:150},{n:"harçlık",c:50},{n:"dondurma",c:30},{n:"yeni bir kitap",c:80}];
+/* --- gün akışı --- */
+window.next=function(){closeP();ci++;if(ci>=C.length)return fin(true);goHome()};
+function goHome(){setScene("home");kw=Math.random()<.7?{...KW[Math.floor(Math.random()*KW.length)]}:null;say("Ev","Gün "+dayN+" bitti. ATM’yi kullan, çocukla ilgilen, dinlen ya da yeni güne başla.");thought()}
+function newDay(){if(chk())return;dayN++;let m="";if(dayN%7===0){bank+=SAL;m="Haftalık maaş yattı: "+fmt(SAL)}mind-=4;if(fam>=70)mind+=2;if(fam<=20)mind-=3;kill-=3;drunk=0;mind=c100(mind);kill=c100(kill);fam=c100(fam);setScene("court");open();if(m)say("Maaş",m);else thought();hud();chk()}
+function goBar(){setScene("bar");say("Barmen","Hoş geldin yargıç, ne içersin?")}
+function pAtm(){pnl("<h2>ATM</h2><p>Banka: <b>"+fmt(bank)+"</b> · Nakit: <b>"+fmt(cash)+"</b></p>"+[500,1000,2500].map(n=>"<button onclick='atm("+n+")'>Çek "+fmt(n)+"</button> <button onclick='atm("+-n+")'>Yatır "+fmt(n)+"</button><br>").join(""))}
+function atm(n){if(n>0&&bank>=n){bank-=n;cash+=n;click()}else if(n<0&&cash>=-n){cash+=n;bank-=n;click()}hud();pAtm()}
+function pKid(){const k=kw;pnl("<h2>Çocuğun</h2>"+(k&&!k.done?"<p>“Bir "+k.n+" alabilir miyim?” ("+fmt(k.c)+")</p><button class='go' onclick='kidAns(1)'>Ver</button> <button onclick='kidAns(0)'>Vermeyelim</button>":"<p>Çocuk bugün sana sarılıyor ve bir şey istemiyor.</p>")+"<p>Aile durumu: %"+fam+"</p>")}
+function kidAns(y){const k=kw;if(y){if(cash<k.c){pnl("<p>Elinde yeterli nakit yok. ATM’den para çek.</p>");return}cash-=k.c;fam+=10;mind+=3;good()}else{fam-=10;mind-=4;bad()}k.done=1;fam=c100(fam);mind=c100(mind);closeP();hud();say("Çocuk",y?"Çok teşekkürler!":"Peki… tamam.");chk()}
+const DR=[["Bira",60,5],["Viski",150,10],["Kokteyl",250,15]];
+function pBar(msg){pnl("<h2>Eğlence Merkezi / Bar</h2><p>Nakit: "+fmt(cash)+" · Banka: "+fmt(bank)+" · Bugün içilen: "+drunk+"</p>"+DR.map((d,i)=>"<button onclick='drink("+i+")'>"+d[0]+" ("+fmt(d[1])+") +"+d[2]+" akıl</button> ").join("")+"<p>Fazla içki yan etki yapar.</p>"+(typeof msg==="string"?"<p class='cf'>"+msg+"</p>":""))}
+function drink(i){const d=DR[i];if(!spend(d[1]))return pBar("Paran yetmiyor yargıç.");drunk++;mind+=d[2];tone(900,.15,"sine",.1);let m="Keyiflendin: akıl sağlığı +"+d[2]+".";if(drunk>3){mind-=15;risk=c100(risk+5);bad();m="Aşırı içki! Akıl sağlığı düştü, sarhoş yargıç dedikodusu soruşturmayı artırdı (+5)."}mind=c100(mind);hud();pBar(m);if(risk>=100)fin();else chk()}
+function buySec(){if(secOn)return;if(!spend(SECP))return say("Güvenlik","Bakiye yetersiz ("+fmt(SECP)+" gerekir).");secOn=true;kill=c100(kill-25);good();renderBar2("home");hud();say("Güvenlik","Kişisel koruma ve salon güvenliği tutuldu. Öldürülme riski düştü, çete saldırılarına karşı korunuyorsun.")}
+/* --- karar ekranı: miktar / yıl / idam --- */
+window.pVd=function(){const c=C[ci];let h="<h2>Karar</h2><p>"+c.t+" · İstenen: "+c.ask+"</p><h3>Karar türü</h3>";[0,1,6,2,5,7,3,4].forEach(i=>{const t=VTX[i];if((i===3&&ci<3&&!REC[ci][0])||(i===4&&!c.cap))return;h+="<label class='o'><input type='radio' name='v' value='"+i+"'> "+t+"</label>"});h+="<h3>Adli para: <span id='amv'></span></h3><input type='range' id='am' min='500' max='500000' step='500' value='5000'><input type='number' id='amn' step='500' value='5000'><h3>Hapis yılı: <span id='yrv'></span></h3><input type='range' id='yr' min='1' max='30' value='3'><input type='number' id='yrn' value='3'><h3>Kamu hizmeti: <span id='hrv'></span></h3><input type='range' id='hr' min='10' max='500' step='10' value='50'><input type='number' id='hrn' value='50'><h3>Dayanak yasa maddesi</h3><select id='ls'>"+LAWS.map(l=>"<option value='"+l[0]+"'>"+l[0]+" · "+l[1]+"</option>").join("")+"</select><p id='lh' class='tag'></p><p><button class='go' onclick='decide()'>Hükmü Açıkla</button></p>";pnl(h);const u=()=>{$("#amv").textContent=fmt(+$("#am").value);$("#yrv").textContent=$("#yr").value+" yıl";const r=LR[$("#ls").value]||{};$("#lh").textContent="Yasa aralığı: "+(r.f?"para "+fmt(r.f[0])+"–"+fmt(r.f[1])+" ":"")+(r.y?"hapis "+r.y[0]+"–"+r.y[1]+" yıl":"")+(!r.f&&!r.y?"yok":"")};const sv=()=>{const t=+(document.querySelector("input[name=v]:checked")||{value:-1}).value,on=({1:"am",2:"yr",5:"am,yr",7:"am,yr,hr",3:"yr",6:"hr"})[t]||"";["am","yr","hr"].forEach(id=>{const i=$("#"+id);i.hidden=i.previousElementSibling.hidden=!on.split(",").includes(id);$("#"+id+"n").hidden=i.hidden});u();$("#amv").textContent=fmt(+$("#amn").value);$("#yrv").textContent=$("#yrn").value+" yıl";$("#hrv").textContent=$("#hrn").value+" saat";const k=(LR[$("#ls").value]||{}).k;if(k)$("#lh").textContent+=" kamu hizmeti "+k[0]+"–"+k[1]+" saat"};["am","yr","hr"].forEach(id=>{$("#"+id).oninput=()=>{$("#"+id+"n").value=$("#"+id).value;sv()};$("#"+id+"n").oninput=()=>{$("#"+id).value=$("#"+id+"n").value;sv()}});$("#ls").onchange=sv;document.querySelectorAll("input[name=v]").forEach(x=>x.onchange=sv);sv()};
+window.decide=function(){const r=document.querySelector("input[name=v]:checked");if(!r)return;const v=+r.value,l=$("#ls").value,c=C[ci],am=+$("#amn").value,yr=+$("#yrn").value,hr=+$("#hrn").value,L=LR[l]||{};let d=0,m=[];const lv=[0,1,2,3,4,2,1,2][v],lo=l===c.l,vo=lv===c.v||lv===c.alt;
+if(asked.size<2){d+=10;m.push("Yeterli sorgu yapmadan karar verdin (+10)")}
+let rg=true;if(v===1)rg=!!L.f&&am>=L.f[0]&&am<=L.f[1];else if(v===2)rg=!!L.y&&yr>=L.y[0]&&yr<=L.y[1];else if(v===3)rg=(l==="M9"&&yr>=8&&yr<=25)||(l==="M12"&&yr>=15&&yr<=30);else if(v===4)rg=(l==="M9"||l==="M12")&&!!c.cap&&unl.size>=3;else if(v===5)rg=!!L.f&&!!L.y&&am>=L.f[0]&&am<=L.f[1]&&yr>=L.y[0]&&yr<=L.y[1];else if(v===6)rg=!!L.k&&hr>=L.k[0]&&hr<=L.k[1];else if(v===7)rg=!!L.f&&!!L.y&&!!L.k&&am>=L.f[0]&&am<=L.f[1]&&yr>=L.y[0]&&yr<=L.y[1]&&hr>=L.k[0]&&hr<=L.k[1];
+if(!rg){d+=v===4?50:20;m.push(v===4?"İdam şartları oluşmadan (tüm deliller incelenmeden) idam verdin (+50)":"Ceza, yasadaki aralık/şartın dışında (+20)")}
+if(vo&&lo&&rg){d-=10;m.push("Doğru delil, yasa ve ceza (-10)")}else{if(!vo){if(lv>c.v){const x=lv>=3?35:25;d+=x;m.push("Delillerin desteklemediği ağır karar (+"+x+")")}else{const x=c.v>=2?25:15;d+=x;m.push((c.v>=2?"Ağır suçu örtbas edecek kadar hafif bıraktın":"Delil karşısında yetersiz karar")+" (+"+x+")")}}if(!lo){d+=15;m.push("Dayanak yasa maddesi hatalı (+15)")}}
+if(mind<30&&d>0){d+=5;m.push("Yorgun yargıç hataları büyüttü (+5)")}
+let kd=0;if(c.g&&lv>=2){kd=(lv>=3?40:25)*(secOn?.4:1)+(bribed?20:0);kill=c100(kill+kd);m.push("Çete intikam planlıyor: öldürülme riski +"+Math.round(kd))}
+const ok=d<=0;if(ok)rep=c100(rep+12);else{rep=c100(rep-(d>20?20:10));wrong.push({n:c.t,m:"Seçimin: "+VTX[v]+" / "+l+". Doğrusu: "+VTX[c.v]+" / "+c.l+". "+m.join("; ")})}
+mind=c100(mind+(ok?3:-8));risk=c100(risk+d);closeP();$("#qs").style.display="none";gavelT=0;aim("vd");hud();
+setTimeout(()=>{ok?good():bad();if(risk>=100)return fin();if(chk())return;pnl("<h2>"+(ok?"Karar isabetli":"Karar hatalı")+"</h2><p>"+m.join("<br>")+"</p><div class='card'>"+c.e+"</div><p><button class='go' onclick='next()'>"+(ci>=C.length-1?"Görevi Tamamla":"Eve Dön")+"</button></p>")},900)};
+/* ===== v3: dil, mod, babble, olaylar, kredi, market, dosya, yeni davalar ===== */
+let LANG="tr",MOB=false,debt=0,fpg=0,ev1=null;
+const L=(a,b)=>LANG==="en"?b:a;
+const hs=s=>{let h=7;for(const ch of String(s))h=(h*31+ch.charCodeAt(0))>>>0;return h};
+document.head.insertAdjacentHTML("beforeend","<style>#intro{overflow:auto}.pg{animation:fl .35s}@keyframes fl{from{transform:perspective(800px) rotateY(-60deg);opacity:0}}body.mob #hud{font-size:.75rem;gap:6px;padding:6px 8px}body.mob .m{flex:1 1 30%}body.mob #bar button,body.mob #bar2 button{padding:11px 10px;font-size:.95rem;flex:1 1 30%}body.mob #qs{left:6px;right:6px;width:auto;bottom:128px}body.mob #say{bottom:150px}body.mob #pn .box{padding:14px;max-height:88vh}body.mob #warn{top:110px;font-size:.8rem}button{touch-action:manipulation}</style>");
+/* --- dil sözlüğü --- */
+const DE={"Duruşmayı Başlat":"Start the Trial","Salon":"Hall","Davacıyı Sorgula":"Question Plaintiff","Sanığı Sorgula":"Question Defendant","Dava Dosyası":"Case File","Deliller":"Evidence","Kanunname":"Law Book","Karar Ver":"Pass Verdict","Kaydı Yükle":"Load Save","Yeniden Başla":"Restart","Kapat ✕":"Close ✕","Yeni Gün":"New Day","Eğlence Merkezi":"Entertainment Center","Çocuk":"Child","Kaydet":"Save","Market":"Shop","Güvenlik Aktif":"Security Active","İçki Menüsü":"Drinks Menu","Eve Dön":"Go Home","Görevi Tamamla":"Finish Duty","Hükmü Açıkla":"Announce Verdict","Kabul Et":"Accept","Reddet":"Reject","Ver":"Give","Vermeyelim":"Don’t give","Beraat":"Acquittal","Adli Para":"Fine","Hapis":"Prison","Ağırlaştırılmış Hapis":"Aggravated Prison","İdam":"Death Penalty","Adli Para + Hapis":"Fine + Prison","Kamu Hizmeti (Ücretsiz Çalışma)":"Community Service (Unpaid)","Hapis + Kamu Hizmeti + Adli Para":"Prison + Community Service + Fine","Karar":"Verdict","Karar türü":"Verdict type","Dayanak yasa maddesi":"Legal basis (article)","Karar isabetli":"Sound verdict","Karar hatalı":"Flawed verdict","Davacı":"Plaintiff","Şikâyet Edilen":"Accused","Şikâyet nedeni":"Reason for complaint","Atılı suç ve açıklama":"Alleged offence and description","Tutuklanma / Soruşturma":"Arrest / Investigation","Adalet İtibarı":"Reputation","Akıl Sağlığı":"Mental Health","Öldürülme Riski":"Assassination Risk","Kamera Kaydı":"CCTV Footage","Fiziksel Delil":"Physical Evidence","Parmak İzi / Adli İnceleme":"Fingerprint / Forensics","Delil ve Kayıt Masası":"Evidence & Records Desk","Dava Notları / Çelişkiler":"Case Notes / Contradictions","Türkçe Ceza ve Mahkeme Kanunnamesi":"Criminal & Court Code","Rüşvet Teklifi":"Bribe Offer","Sonuç yok.":"No results.","Eğlence Merkezi / Bar":"Entertainment Center / Bar","Çocuğun":"Your Child","Yargıç: Kürsünün Ağırlığı":"Judge: The Weight of the Bench","TUTUKLANDIN!":"YOU ARE ARRESTED!","Görev Tamamlandı":"Duty Complete","SUİKASTA KURBAN GİTTİN":"YOU WERE ASSASSINATED","AKIL SAĞLIĞIN ÇÖKTÜ":"YOUR MIND BROKE","Hatalı kararların":"Your flawed rulings","Dosyalanan kararların":"Rulings on file","Dava Dosyası":"Case File","Davacı":"Plaintiff"};
+const DP=[["Kürsüye otur. Her davada tarafları sorgula, kamera kayıtlarını, fiziksel delilleri ve parmak izlerini incele, sonra karar türünü ve dayanak yasa maddesini seç.","Take the bench. In each case question both sides, examine CCTV, physical evidence and fingerprints, then choose a verdict type and its legal basis."],["Hukuksuz, delilsiz ya da fazla hafif kararlar tutuklanma barını doldurur. Bar %100’e ulaşırsa tutuklanırsın. Kürsüdeki nesnelere tıklayarak da odaklanabilirsin.","Unlawful, unsupported or overly lenient rulings fill the arrest bar. At 100% you are arrested. You can also click objects on the bench to focus."],["Adalet Müfettişleri Dosyalarını İnceliyor","Justice Inspectors Are Reviewing Your Files"],["Kendi verdiğin hukuksuz kararlar nedeniyle tutuklandın.","You were arrested for your own unlawful rulings."],["Henüz not yok. Tarafları sorgula.","No notes yet. Question the parties."],["İlgili soruyu sorunca anlam kazanır.","Becomes clear once the related question is asked."],["Yeterli sorgu yapmadan karar verdin","You ruled without enough questioning"],["Ceza, yasadaki aralık/şartın dışında","Sentence is outside the legal range/condition"],["Dayanak yasa maddesi hatalı","Wrong legal basis"],["Delillerin desteklemediği ağır karar","Heavy ruling unsupported by evidence"],["Ağır suçu örtbas edecek kadar hafif bıraktın","You were so lenient you covered up a grave crime"],["Delil karşısında yetersiz karar","Insufficient ruling given the evidence"],["Doğru delil, yasa ve ceza","Right evidence, law and sentence"],["Çete intikam planlıyor: öldürülme riski +","The gang plans revenge: assassination risk +"],["Yorgun yargıç hataları büyüttü","A tired judge magnified mistakes"],["İdam şartları oluşmadan (tüm deliller incelenmeden) idam verdin","You imposed death without its conditions (all evidence reviewed)"],["Fazla içki yan etki yapar.","Too much drink has side effects."],["Bugün içilen: ","Drinks today: "],["Aile durumu: %","Family status: %"],["Parmak izi kodu: ","Fingerprint code: "],["İstenen ceza: ","Requested: "],["Yasa aralığı: ","Legal range: "],["Hapis yılı: ","Prison years: "],["Kamu hizmeti: ","Community service: "],["Adli para: ","Fine: "],["Suçlama: ","Charge: "],["İstenen: ","Requested: "],["İnceleme: ","Analysis: "],["Hapis: ","Prison: "],["para ","fine "],["hapis ","prison "],[" yıl"," years"],[" saat"," hours"],[" · Nakit "," · Cash "],[" · Banka "," · Bank "],[" · Aile %"," · Family %"],["Nakit: ","Cash: "],["Banka: ","Bank: "],["Gün ","Day "],["Dava ","Case "],["Güvenlik Al (","Buy Security ("],
+["Güvenlik","Security"],["Madde ara…","Search article…"],
+["Gece 22.00–07.00 arasında başkalarının huzurunu kasten bozan kişi adli para cezası alır.","Anyone who deliberately disturbs others between 22:00 and 07:00 receives a fine."],["Kamu malına kasten zarar veren, zararı tazmin eder; zarar büyükse hapis de verilebilir.","Whoever intentionally damages public property compensates the loss; prison may apply for large damage."],["Başkasının taşınır malını rızasız alan kişi; küçük değerde ve iade halinde adli para cezası alır.","Whoever takes another’s movable property without consent receives a fine if the value is small and it is returned."],["Kendisine emanet edilen malı zimmetine geçiren kişi hapis cezası alır.","Whoever embezzles property entrusted to them receives prison."],["Gerçeğe aykırı belge düzenleyen veya kullanan kişi hapis cezası alır.","Whoever creates or uses a false document receives prison."],["Başkasını kasten yaralayan kişi hapis ve tazminatla cezalandırılır.","Whoever intentionally injures another is punished with prison and compensation."],["Suçun işlendiği kesin delille ispatlanamazsa ya da delil sanığı göstermiyorsa karar beraattır.","If the offence is not proven by firm evidence, or the evidence does not point to the defendant, the ruling is acquittal."],["Delili yok eden, gizleyen veya silen kişinin cezası artırılır.","Whoever destroys, hides or erases evidence receives an increased sentence."],["Tasarlama, örgütlü işleme veya kamu güvenliğini tehlikeye atma varsa ağırlaştırılmış ceza verilir. Yalnızca bu şartlarda uygulanır.","Aggravated punishment applies for premeditation, organized commission or endangering public safety, and only then."],["Bile bile haksız suçlama yapan ya da sahte delil sunan kişi sorumlu olur; suçlanan beraat eder.","Whoever knowingly accuses falsely or submits fake evidence is liable; the accused is acquitted."],["Eşyayı gümrük denetimi dışında veya sahte evrakla sokan ya da çıkaran kişi para cezası ve hapis alır.","Whoever moves goods outside customs control or with forged papers receives a fine and prison."],["Devlet sırrını yabancı güce veren veya devlet güvenliğini tehlikeye atan kişi ağırlaştırılmış hapis alır.","Whoever gives state secrets to a foreign power or endangers state security receives aggravated prison."],["Yasa dışı madde taşıyan, satan veya satışa aracılık eden kişi para cezası ve hapis alır; örgütlü yapı varsa M9 da uygulanır.","Whoever carries, sells or brokers illegal substances receives a fine and prison; M9 also applies if organized."],["İdam: yalnızca kasten öldürmeyle sonuçlanan örgütlü suçta ve tüm deliller incelenmişse.","Death penalty: only for organized crime resulting in intentional killing, after all evidence is reviewed."],["İdam: ölüme yol açan vatana ihanette ve tüm deliller incelenmişse.","Death penalty: only for treason causing death, after all evidence is reviewed."],["Ceza aralığı yok.","No penalty range."],
+["Huzuru Bozma","Disturbing the Peace"],["Kamu Malına Zarar","Damage to Public Property"],["Hırsızlık","Theft"],["Güveni Kötüye Kullanma","Breach of Trust"],["Sahtecilik","Forgery"],["Kasten Yaralama","Intentional Injury"],["Şüpheden Sanık Yararlanır","Benefit of the Doubt"],["Delil Karartma","Destruction of Evidence"],["Ağırlaştırıcı Nedenler","Aggravating Factors"],["İftira","False Accusation"],["Kaçakçılık","Smuggling"],["Vatana İhanet","Treason"],["Yasa Dışı Madde Ticareti","Illegal Substance Trafficking"]];
+DP.sort((a,b)=>b[0].length-a[0].length);
+function tr2(s){if(LANG!=="en")return s;const k=s.trim();if(DE[k]!==undefined)return s.replace(k,DE[k]);let o=s;for(const [a,b] of DP)if(o.includes(a))o=o.split(a).join(b);return o}
+function walk(n){if(n.nodeType===3){const t=tr2(n.data);if(t!==n.data)n.data=t}else if(n.nodeName!=="SCRIPT"&&n.nodeName!=="STYLE"){if(n.placeholder)n.placeholder=tr2(n.placeholder);n.childNodes.forEach(walk)}}
+new MutationObserver(ms=>{if(LANG!=="en")return;ms.forEach(m=>{if(m.type==="characterData")walk(m.target);else m.addedNodes.forEach(walk)})}).observe(document.body,{childList:true,subtree:true,characterData:true});
+/* --- dil / cihaz seçimi --- */
+$("#start").insertAdjacentHTML("beforebegin","<p id='opts'><b>Dil / Language</b> <button data-l='tr' class='go'>Türkçe</button> <button data-l='en'>English</button><br><br><b>Cihaz / Device</b> <button data-d='pc' class='go'>PC</button> <button data-d='mob'>Mobil / Mobile</button></p>");
+function mode(){document.body.classList.toggle("mob",MOB);cam.fov=MOB?68:55;cam.updateProjectionMatrix();R.setPixelRatio(MOB?1.2:Math.min(devicePixelRatio,2));R.shadowMap.enabled=!MOB;S.traverse(o=>{if(o.material)o.material.needsUpdate=true});rs()}
+document.querySelectorAll("#opts [data-l]").forEach(b=>b.onclick=()=>{if(b.dataset.l==="tr"&&LANG==="en"){location.reload();return}LANG=b.dataset.l;document.documentElement.lang=LANG;document.querySelectorAll("#opts [data-l]").forEach(x=>x.classList.toggle("go",x===b));if(LANG==="en")walk(document.body)});
+document.querySelectorAll("#opts [data-d]").forEach(b=>b.onclick=()=>{MOB=b.dataset.d==="mob";document.querySelectorAll("#opts [data-d]").forEach(x=>x.classList.toggle("go",x===b));mode()});
+/* --- konuşma sesi (bdıbdı) --- */
+function babble(len,hi){const a=A();if(!a)return;const t0=a.currentTime;for(let t=0;t<len;t+=.09+Math.random()*.08){const o=a.createOscillator(),f=a.createBiquadFilter(),g=a.createGain();o.type="sawtooth";o.frequency.value=(hi?190:105)+Math.random()*70;f.type="bandpass";f.frequency.value=400+Math.random()*1400;f.Q.value=3;g.gain.setValueAtTime(0,t0+t);g.gain.linearRampToValueAtTime(.09,t0+t+.02);g.gain.linearRampToValueAtTime(0,t0+t+.08);o.connect(f);f.connect(g);g.connect(a.destination);o.start(t0+t);o.stop(t0+t+.1)}}
+const _say=window.say;window.say=function(w,t){_say(w,t);if(talk)babble(Math.min(3.5,t.length*.045),talk===P)};
+/* --- olaylar: tehdit, rüşvet, haber --- */
+const EVS=[[["📱 Anonim mesaj: “Bu davayı doğru çözmezsen ailen bunun bedelini öder.”","📱 Anonymous message: “Rule wrong and your family pays.”"],[["Polise bildir","Report to police"],{k:-8,m:-3,p:3}],[["Görmezden gel","Ignore it"],{k:10,m:-6}]],
+[["💼 Zarf: “Bu dosyada ₺30.000 senin. Sadece göz yum.”","💼 Envelope: “₺30,000 is yours on this file. Just look away.”"],[["Kabul et","Accept"],{c:30000,r:15,p:-5}],[["Reddet","Reject"],{p:4,k:3}]],
+[["📰 Bir gazeteci röportaj istiyor.","📰 A journalist wants an interview."],[["Röportaj ver","Give interview"],{p:6,r:4}],[["Reddet","Decline"],{m:1}]],
+[["🕵️ Bir müfettiş seni izliyor.","🕵️ An inspector is watching you."],[["Müfettişle konuş","Talk to inspector"],{r:-8,m:-3}],[["Yoksay","Ignore"],{r:5}]],
+[["🕶️ Mafya ‘koruma’ teklif ediyor (₺2.000).","🕶️ The mob offers ‘protection’ (₺2,000)."],[["Kabul et","Accept"],{k:-15,r:10,c:-2000}],[["Reddet","Reject"],{k:5,p:2}]],
+[["🏫 Çocuğunun okul toplantısı var.","🏫 Your child has a school meeting."],[["Katıl","Attend"],{f:10,m:3}],[["Katılma","Skip"],{f:-10,m:-2}]]];
+function ap(o){if(o.c){if(o.c<0)spend(-o.c);else cash+=o.c}risk=c100(risk+(o.r||0));kill=c100(kill+(o.k>0&&secOn?o.k*.5:(o.k||0)));mind=c100(mind+(o.m||0));rep=c100(rep+(o.p||0));fam=c100(fam+(o.f||0))}
+function evt(){if(over)return;ev1=EVS[Math.floor(Math.random()*EVS.length)];tone(1200,.12,"sine",.1);tone(900,.12,"sine",.1,.15);pnl("<h2>"+L("Olay","Incident")+"</h2><p>"+L(ev1[0][0],ev1[0][1])+"</p><button onclick='evA(1)'>"+L(ev1[1][0][0],ev1[1][0][1])+"</button> <button onclick='evA(2)'>"+L(ev1[2][0][0],ev1[2][0][1])+"</button>")}
+function evA(n){ap(ev1[n][1]);closeP();hud();if(risk>=100)fin();else chk()}
+const _ask=window.ask;window.ask=function(i){_ask(i);if(Math.random()<.2&&!C[ci].g)setTimeout(evt,2200)};
+const _nd=window.newDay;window.newDay=function(){debt=Math.round(debt*1.03);if(debt>20000)risk=c100(risk+3);_nd();hud();if(!over&&!C[ci].g&&Math.random()<.5)setTimeout(evt,900)};
+/* --- kredi ve market --- */
+const _pAtm=window.pAtm;window.pAtm=function(){_pAtm();$("#pb").insertAdjacentHTML("beforeend","<h3>"+L("Kredi","Loan")+"</h3><p>"+L("Borç: ","Debt: ")+fmt(debt)+L(" (günlük %3 faiz, 20.000 üzeri soruşturma)"," (3% daily interest; over 20,000 raises investigation)")+"</p>"+[5000,20000].map(n=>"<button onclick='loan("+n+")'>"+L("Kredi çek ","Borrow ")+fmt(n)+"</button> ").join("")+"<button onclick='repay(1000)'>"+L("Öde ","Repay ")+fmt(1000)+"</button> <button onclick='repay(debt)'>"+L("Tüm borcu öde","Repay all")+"</button>")};
+function loan(n){if(debt+n<=40000){debt+=n;cash+=n}hud();pAtm()}
+function repay(n){n=Math.min(n,debt);if(n>0&&spend(n))debt-=n;hud();pAtm()}
+const _h2=window.hud;window.hud=function(){_h2();if(debt)$("#chip").textContent+=" · "+L("Borç ","Debt ")+fmt(debt)};
+const SH=[[["Terapi seansı","Therapy session"],400,{m:15}],[["Aile yemeği","Family dinner"],300,{f:15,m:4}],[["Hukuk danışmanı","Legal advisor"],800,{r:-10}],[["Kurşun geçirmez yelek","Bulletproof vest"],1500,{k:-10}]];
+function pShop(m){pnl("<h2>"+L("Market","Shop")+"</h2><p>"+L("Nakit: ","Cash: ")+fmt(cash)+" · "+L("Banka: ","Bank: ")+fmt(bank)+"</p>"+SH.map((s,i)=>"<button onclick='buy("+i+")'>"+L(s[0][0],s[0][1])+" ("+fmt(s[1])+")</button> ").join("")+(m?"<p class='cf'>"+m+"</p>":""))}
+function buy(i){const s=SH[i];if(!spend(s[1]))return pShop(L("Paran yetmiyor.","Not enough money."));ap(s[2]);good();hud();pShop(L("Satın alındı.","Purchased."))}
+/* --- gerçekçi dosya: fotoğraf, parmak izi, sayfa çevirme --- */
+const SN=["Yılmaz","Demir","Kaya","Çelik","Şahin","Aydın","Öztürk","Arslan"];
+function prs(n){const b=n.split(" (")[0],h=hs(b);return{nm:b.split(" ").length>1?b:b+" "+SN[h%SN.length],role:(n.match(/\((.*)\)/)||[])[1]||"",code:"FP-"+(100000+h%900000)}}
+function av(seed){const c=document.createElement("canvas");c.width=90;c.height=110;const g=c.getContext("2d"),h=hs(seed);g.fillStyle="#2a1d14";g.fillRect(0,0,90,110);g.fillStyle=["#3b5a7a","#7a3b3b","#3b6a4a"][(h>>5)%3];g.fillRect(10,82,70,28);g.fillStyle=["#e8c39e","#d9a77c","#b9855a","#f0d0b0"][h%4];g.fillRect(38,68,14,16);g.beginPath();g.ellipse(45,46,24,28,0,0,7);g.fill();g.fillStyle=["#222","#5a3a1c","#8a8a8a","#111"][(h>>3)%4];g.beginPath();g.ellipse(45,28,25,14,0,Math.PI,0);g.fill();g.fillStyle="#111";g.fillRect(34,44,5,4);g.fillRect(51,44,5,4);g.fillRect(38,60,14,2);return c.toDataURL()}
+function fpi(seed){const c=document.createElement("canvas");c.width=80;c.height=100;const g=c.getContext("2d");g.fillStyle="#e9e2cf";g.fillRect(0,0,80,100);g.save();g.beginPath();g.ellipse(40,52,36,46,0,0,7);g.clip();g.strokeStyle="#3a2a1a";g.lineWidth=1.4;let h=hs(seed);const r=()=>(h=(h*1103515245+12345)>>>0)/4294967296;for(let k=3;k<50;k+=2.6){g.beginPath();for(let a=0;a<=6.3;a+=.15){const w=k+Math.sin(a*3+k)*1.4+r()*.8,x=40+Math.cos(a)*w*.85,y=52+Math.sin(a)*w*1.05+Math.sin(a*2)*3;a?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}g.restore();return c.toDataURL()}
+function dos(p,tp,why){return"<div style='display:flex;gap:14px;flex-wrap:wrap'><img src='"+av(p.nm)+"' width='90' height='110' alt=''><div style='flex:1;min-width:180px'><b>"+p.nm+"</b><br>"+p.role+"<br>"+L("Parmak izi kodu: ","Fingerprint code: ")+"<b>"+p.code+"</b><br><img src='"+fpi(p.code)+"' width='60' height='75' alt=''></div></div><div class='card'><span class='tag'>"+tp+"</span><br>"+why+"</div>"}
+window.pFile=function(pg){if(typeof pg==="number")fpg=pg;const c=C[ci],a=prs(c.pl),b=prs(c.df);let h;
+if(fpg===0)h="<h2>Dava Dosyası</h2><div class='card'><b>"+c.t+"</b><br>Suçlama: "+c.ch+"<br>İstenen ceza: "+c.ask+"</div><p>"+c.sum+"</p>";
+else if(fpg===1)h="<h2>Davacı</h2>"+dos(a,"Şikâyet nedeni",c.sum);
+else if(fpg===2)h="<h2>Şikâyet Edilen</h2>"+dos(b,"Atılı suç ve açıklama",c.ch+" — "+c.sum);
+else h="<h2>Dava Notları / Çelişkiler</h2>"+(notes.length?notes.map(n=>"<div class='card "+(n[0]==="⚠"?"cf":"")+"'>"+n+"</div>").join(""):"<p>Henüz not yok. Tarafları sorgula.</p>");
+pnl(h+"<p><button onclick='pFile(Math.max(0,fpg-1))'>‹</button> "+(fpg+1)+"/4 <button onclick='pFile(Math.min(3,fpg+1))'>›</button></p>");const bx=$("#pb");bx.classList.remove("pg");void bx.offsetWidth;bx.classList.add("pg")};
+window.pEv=function(){const c=C[ci],d=prs(c.df),T={cctv:["Kamera Kaydı","KAM"],phys:["Fiziksel Delil","FZK"],fp:["Parmak İzi / Adli İnceleme","ADL"]};pnl("<h2>Delil ve Kayıt Masası</h2>"+c.ev.map((e,i)=>{const k=T[e[0]],no=k[1]+"-"+(ci+1)+"0"+(i+1),m=90+hs(no)%9;return"<div class='card'><span class='tag'>"+k[0]+"</span> · "+L("Delil No: ","Evidence No: ")+no+"<br>"+e[1]+(e[0]==="fp"?"<br>"+L("İz kodu: ","Print code: ")+d.code+" · "+L("Eşleşme: %"+m,"Match: "+m+"%")+"<br><img src='"+fpi(d.code+i)+"' width='48' height='60' alt=''>":"")+(unl.has(i)?"<br><span class='cf'>İnceleme: "+e[2]+"</span>":"<br><i>İlgili soruyu sorunca anlam kazanır.</i>")+"</div>"}).join(""))};
+/* --- yeni davalar --- */
+C.push({t:"Sahte Tablo Satışı",ch:"Sahtecilik",ask:"Hapis",pl:"Aras (Koleksiyoner)",df:"Nilay (Galerici)",v:2,l:"M5",sum:"Aras, ₺400.000’e aldığı tablonun sahte imzalı olduğunu iddia ediyor.",e:"İmza sonradan atılmış: M5 kapsamında hapis.",
+ev:[["cctv","21:05 Galeri: Nilay atölyede tabloya imza atıyor.","Eser sonradan imzalanmış."],["phys","Tablo boyası 2 yıl öncesine ait, imza boyası yeni.","Uzman raporu: imza sahte."],["fp","Çerçevede Nilay’ın izi var, sanatçının izi yok.","Sanatçı esere hiç dokunmamış."]],
+q:[["d","21:05’te galeride miydin?","Hayır, evdeydim.","⚠ Galeri kamerasıyla çelişiyor.",0],["d","İmza kime ait?","Sanatçıya.","⚠ Boya raporu imzanın yeni olduğunu gösteriyor.",1],["d","Çerçevedeki izin?","Çerçeveyi ben taktım.","⚠ Sanatçı izi yok; eser ona hiç geçmemiş.",2],["p","Tabloyu kaça aldın?","₺400.000 ödedim.","Zarar tutarı belgeli.",null]]});
+C.push({t:"Emanet Para Zimmeti",ch:"Güveni kötüye kullanma",ask:"Hapis",pl:"Hülya (Emekli)",df:"Barış (Avukat)",v:2,l:"M4",sum:"Avukat, müvekkilinin ₺250.000’ini eski vekâletle çekti.",e:"Emanet para zimmete geçirildi: M4 hapis.",
+ev:[["cctv","10:15 Banka: Barış, Hülya’nın hesabından ₺250.000 çekiyor.","Vekâlet 10:00’da iptal edilmiş."],["phys","Havale dekontu: para Barış’ın eşinin hesabına.","Para kişisel kullanıma gitmiş."],["fp","Çekte Barış’ın parmak izi var, Hülya’nınki yok.","Çek Hülya tarafından imzalanmamış."]],
+q:[["d","Parayı neden çektin?","Hülya’nın talimatıyla.","⚠ Vekâlet iptal edilmişti.",0],["d","Para neden eşinin hesabına gitti?","Geçici aktaırdım.","⚠ Geri ödeme belgesi yok.",1],["d","Çekteki izin?","Çeki ben hazırladım.","⚠ Hülya çeke dokunmamış.",2],["p","Para ne içindi?","Ameliyat için.","Emanet amaçlı fon; zimmet ağırlaştırıcı değil.",null]]});
+C.push({t:"Park Bisiklet Hırsızlığı",ch:"Hırsızlık",ask:"Adli para",pl:"Gül (Bisiklet Sahibi)",df:"Ege (Kurye)",v:0,l:"M7",sum:"Gül, bisikletini Ege’nin çaldığını söylüyor.",e:"Delil Ege’yi göstermiyor: M7 gereği beraat.",
+ev:[["cctv","17:30 Park: bisikleti alan kişi kapüşonlu, yüzü seçilmiyor.","Boy ve yürüyüş Ege’yle eşleşmiyor."],["phys","Bisiklet ikinci el sitesinde satışta, satıcı başka biri.","Ege’nin evinde bisiklet yok."],["fp","Kilitte Ege’nin parmak izi yok.","Ege olay yeriyle bağlanamıyor."]],
+q:[["d","17:30’da neredeydin?","İş yerindeydim.","Vardiya kaydı doğruluyor.",0],["d","Bisikleti hiç gördün mü?","İlk kez duruşmada.","Evde bisiklet çıkmadı.",1],["p","Neden Ege’den şüphelendin?","Parkta sık görmüştüm.","⚠ Şüphe varsayıma dayanıyor.",2],["p","Kapüşonluyu gördün mü?","Yüzünü görmedim.","⚠ Davacı faili tanımıyor.",null]]});
+hud();
+</script><script>
+/* ===== v4: sabıka, gazete, salon tepkisi, kariyer raporu, delil bağlantısı, ilişki ağı, itiraz, baskı, ses/kısayol ===== */
+let press=30,tn=0,OB=null,PD=false,lastAsk=0,LKS=[],lkOk=0,lkBad=0,MUTE=false,amp=0,fl=0;
+const DL={t:"",ok:1,g:0,lv:0,br:0,thr:0,mob:0,dr:0,dk:0},CR={ok:0,bad:0,br:0,list:[]};
+const VTXE=["Acquittal","Fine","Prison","Aggravated Prison","Death Penalty","Fine + Prison","Community Service","Prison + Service + Fine"],vt=i=>L(VTX[i],VTXE[i]);
+/* [sabıka, not tr, not en, ilişki tr, ilişki en, kamuoyu beklentisi, salon yoğunluğu] */
+const REC=[[0,"Sabıkasız; ofis sicili temiz.","Clean record; spotless office file.","Eski iş arkadaşları; geçen yıl vardiya yüzünden kavga ettiler.","Former colleagues; clashed over a shift last year.",1,1],
+[0,"Sabıkasız öğrenci.","No record; student.","Komşu; Nuri’nin Deniz’den eski kira alacağı var.","Neighbors; Nuri is owed old rent by Deniz.",1,1],
+[1,"2023’te kamu malına zarar: adli para.","2023: damage to public property, fined.","Berk eski mahalle arkadaşlarıyla görüşüyor; Orhan onu daha önce uyarmış.","Berk keeps old neighborhood friends; Orhan warned him before.",3,2],
+[0,"Sabıkasız muhasebeci, 8 yıllık temiz sicil.","No record; accountant, 8 clean years.","Müdür-çalışan; Ferit’in şirketi zor durumda, Aylin hesapları biliyor.","Boss and employee; Ferit’s firm is struggling and Aylin knows the books.",2,1],
+[1,"2021’de yaralama: hapis cezası ertelendi.","2021: assault, sentence suspended.","Cem ile Emre eski ortak; ortak bardan alacak-verecek davası var.","Cem and Emre are ex-partners in a debt dispute over a shared bar.",3,2],
+[1,"2019’da sigorta dolandırıcılığı: beraat, dosya açık.","2019: insurance fraud, acquitted, file open.","Mine daha önce Halil’in poliçesini incelemişti; husumet var.","Mine reviewed Halil’s policy before; there is friction.",3,3],
+[1,"Üç kez haraç/şiddet kaydı.","Three prior extortion/violence records.","Murat, Rıza’nın çetesinden haraç talebi gördü; eski komşular.","Murat faced extortion by Rıza’s gang; old neighbors.",3,3],
+[1,"2 sabıka: silahlı saldırı ve kaçakçılık.","2 priors: armed assault and smuggling.","Sevda’nın eşi Cengiz’e haraç vermeyi reddetti; eski husumet var.","Sevda’s husband refused Cengiz’s tribute; old feud.",4,3],
+[0,"Sabıkasız nakliyeci.","No record; haulier.","Kadir ile Aslı tanışmıyor; ihbarcı Kadir’in rakibi.","Kadir and Aslı are strangers; the informant is Kadir’s rival.",2,2],
+[1,"2018’de madde kaçakçılığı: 3 yıl hapis.","2018: drug smuggling, 3 years.","Leyla bu kartelle 5 yıldır uğraşıyor; Tuncay eşini tehdit etmişti.","Leyla has chased this cartel for 5 years; Tuncay once threatened her spouse.",4,3],
+[0,"Sabıkasız; güvenlik soruşturması temiz.","No record; clean security check.","Albay Selim, Murat’ın amiri; geçen yıl terfi yüzünden çekiştiler.","Col. Selim is Murat’s superior; they clashed over a promotion.",4,3],
+[1,"2020’de sahte belge: adli para.","2020: forged document, fined.","Aras, Nilay’ın galerisinden daha önce iki eser aldı; borç ilişkisi var.","Aras bought two works from Nilay’s gallery before; debt ties.",2,1],
+[0,"Sabıkasız avukat; baro disiplin cezası yok.","No record; lawyer, no bar sanctions.","Barış, Hülya’nın uzun yıllardır vekili; Hülya’nın akrabası yok.","Barış has been Hülya’s lawyer for years; she has no relatives.",3,2],
+[0,"Sabıkasız kurye.","No record; courier.","Gül ile Ege aynı mahallede; Gül kurye servisinden şikayetçi olmuştu.","Gül and Ege live in the same area; Gül once complained about his courier service.",1,1]];
+DE["Kısayollar: 1–7 paneller · S kaydet · M ses"]="Shortcuts: 1–7 panels · S save · M sound";
+/* --- kanunname: normal / ağırlaştırılmış --- */
+function rt(r,m){m=m||1;const a=[];if(r.f)a.push(L("Adli para ","Fine ")+fmt(r.f[0])+"–"+fmt(Math.round(r.f[1]*m)));if(r.y)a.push(L("Hapis ","Prison ")+r.y[0]+"–"+Math.round(r.y[1]*m)+L(" yıl"," yrs"));if(r.k)a.push(L("Kamu hizmeti ","Community service ")+r.k[0]+"–"+Math.round(r.k[1]*m)+L(" saat"," hrs"));return a.join(" · ")||"—"}
+function lc(l){const r=LR[l[0]]||{},base=l[2].split(/ (?=Adli para: |Hapis: |Kamu hizmeti: |İdam: |Ceza aralığı )/)[0];let n,g,cd;
+if(l[0]==="M9"){n="—";g=rt(r);cd=L("Tasarlama, örgütlü işleme veya kamu güvenliğini tehlikeye atma.","Premeditation, organized commission or endangering public safety.")}
+else if(l[0]==="M12"){n="—";g=rt(r)+" · "+L("İdam (ölüm + tüm deliller)","Death (if death + all evidence)");cd=L("Devlet sırrı sızdırma; ölümle sonuçlandıysa idam.","State-secret leak; death penalty if it caused death.")}
+else if(l[0]==="M7"||l[0]==="M10"){n=L("Ceza yok (beraat)","No penalty (acquittal)");g="—";cd=""}
+else{n=rt(r);g=rt(r,1.5);cd=L("Sabıkalı (tekerrür) sanıkta üst sınırlar %50 artar ve ağırlaştırılmış seçenek açılır.","For repeat offenders upper limits rise 50% and the aggravated option unlocks.")}
+return"<div class='card'><span class='tag'>"+l[0]+" · "+l[1]+"</span><br>"+base+"<br><b>"+L("Normal Ceza: ","Normal: ")+"</b>"+n+"<br><b>"+L("Ağırlaştırılmış Ceza: ","Aggravated: ")+"</b>"+g+(cd?"<br><i>"+L("Şart: ","Condition: ")+cd+"</i>":"")+"</div>"}
+window.pLaw=function(){pnl("<h2>"+L("Türkçe Ceza ve Mahkeme Kanunnamesi","Criminal & Court Code")+"</h2><input type='text' id='sr' placeholder='"+L("Madde ara…","Search article…")+"' aria-label='search'><div id='ll'></div>");const f=()=>{const t=$("#sr").value.toLocaleLowerCase(LANG==="en"?"en":"tr");$("#ll").innerHTML=LAWS.filter(l=>(l[0]+l[1]+l[2]).toLocaleLowerCase(LANG==="en"?"en":"tr").includes(t)).map(lc).join("")||"<p>"+L("Sonuç yok.","No results.")+"</p>"};$("#sr").oninput=f;f()};
+/* --- dava dosyası: sabıka, ilişki ağı, 5 sayfa --- */
+window.pFile=function(pg){if(typeof pg==="number")fpg=pg;const c=C[ci],a=prs(c.pl),b=prs(c.df),R0=REC[ci];let h;
+if(fpg===0)h="<h2>"+L("Dava Dosyası","Case File")+"</h2><div class='card'><b>"+c.t+"</b><br>"+L("Suçlama: ","Charge: ")+c.ch+"<br>"+L("İstenen ceza: ","Requested: ")+c.ask+"</div><p>"+c.sum+"</p><p class='tag'>"+L("Kamuoyu baskısı: %","Public pressure: ")+press+(LANG==="en"?"%":"")+" · "+L("Kamuoyu beklentisi: ","Public expects: ")+vt(R0[5])+"</p>";
+else if(fpg===1)h="<h2>"+L("Davacı","Plaintiff")+"</h2>"+dos(a,L("Şikâyet nedeni","Reason for complaint"),c.sum);
+else if(fpg===2)h="<h2>"+L("Şikâyet Edilen","Accused")+"</h2>"+dos(b,L("Atılı suç ve açıklama","Alleged offence"),c.ch+" — "+c.sum)+"<div class='card' style='border-color:"+(R0[0]?"#c0392b":"#6fae6b")+"'><span class='tag'>"+L("Sabıka Kaydı","Criminal Record")+"</span><br><b>"+(R0[0]?"⚠ "+L("SABIKALI","PRIOR CONVICTIONS"):"✔ "+L("SABIKASIZ","CLEAN RECORD"))+"</b><br>"+L(R0[1],R0[2])+(R0[0]?"<br><i>"+L("Tekerrür: ağırlaştırılmış ceza hakkı açık; üst sınırlar %50 artar.","Recidivism: aggravated sentence available; upper limits +50%.")+"</i>":"")+"</div>";
+else if(fpg===3)h="<h2>"+L("İlişki Ağı","Relationship Network")+"</h2><svg viewBox='0 0 300 70' width='100%' role='img'><circle cx='40' cy='35' r='26' fill='#5b6b8a'/><circle cx='260' cy='35' r='26' fill='#8a4b3b'/><line x1='66' y1='35' x2='234' y2='35' stroke='#c9a24b' stroke-width='3' stroke-dasharray='6 4'/><text x='40' y='41' text-anchor='middle' fill='#fff' font-size='18'>"+a.nm[0]+"</text><text x='260' y='41' text-anchor='middle' fill='#fff' font-size='18'>"+b.nm[0]+"</text></svg><div class='card'><b>"+a.nm+"</b> ⇄ <b>"+b.nm+"</b><br>"+L(R0[3],R0[4])+"</div><p><i>"+L("Arka plan motifi bu ilişkiden doğabilir: ifadeleri ve delilleri buna göre karşılaştır.","The motive may stem from this relation; compare testimony and evidence accordingly.")+"</i></p>";
+else h="<h2>"+L("Dava Notları / Çelişkiler","Case Notes / Contradictions")+"</h2>"+(notes.length?notes.map(n=>"<div class='card "+(n[0]==="⚠"?"cf":"")+"'>"+n+"</div>").join(""):"<p>"+L("Henüz not yok. Tarafları sorgula.","No notes yet. Question the parties.")+"</p>");
+pnl(h+"<p><button onclick='pFile(Math.max(0,fpg-1))'>‹</button> "+(fpg+1)+"/5 <button onclick='pFile(Math.min(4,fpg+1))'>›</button></p>");const bx=$("#pb");bx.classList.remove("pg");void bx.offsetWidth;bx.classList.add("pg")};
+/* --- delil karşılaştırma --- */
+const evn=i=>({cctv:"KAM",phys:"FZK",fp:"ADL"})[C[ci].ev[i][0]]+"-"+(ci+1)+"0"+(i+1);
+const _pEv=window.pEv;window.pEv=function(m){_pEv();const o=C[ci].ev.map((e,i)=>"<option value='"+i+"'>"+evn(i)+"</option>").join("")+"<option value='3'>"+L("İlişki / Motif","Relationship / Motive")+"</option>";$("#pb").insertAdjacentHTML("beforeend","<h3>"+L("Delil Karşılaştırma","Evidence Comparison")+"</h3><p><select id='ca'>"+o+"</select> ⇄ <select id='cb'>"+o+"</select></p><button onclick='lk(0)'>"+L("Doğrulanmış Bağlantı","Verified Link")+"</button> <button onclick='lk(1)'>"+L("Çelişkili","Contradictory")+"</button> <button onclick='lk(2)'>"+L("Delil Yetersiz","Insufficient")+"</button>"+(typeof m==="string"?"<p class='cf'>"+m+"</p>":""));$("#cb").selectedIndex=1};
+function lk(k){const a=+$("#ca").value,b=+$("#cb").value;if(a===b)return pEv(L("Farklı iki delil seç.","Pick two different items."));const u=x=>x===3?asked.size>=2:unl.has(x),t=!(u(a)&&u(b))?2:C[ci].v>0?0:1,key=Math.min(a,b)+"-"+Math.max(a,b);if(LKS.includes(key))return pEv(L("Bu bağlantı zaten kayıtlı.","Link already recorded."));LKS.push(key);const nm=x=>x===3?L("İlişki","Relation"):evn(x),lb=[L("Doğrulanmış Bağlantı","Verified Link"),L("Çelişkili","Contradictory"),L("Delil Yetersiz","Insufficient")];notes.push("🔗 "+nm(a)+" ⇄ "+nm(b)+": "+lb[k]);if(k===t){lkOk++;mind=c100(mind+1)}else lkBad++;hud();pEv(k===t?L("Not dosyaya eklendi; değerlendirmenle uyumlu.","Note added; consistent with the analysis."):L("Not eklendi ama deliller farklı bir tablo çiziyor.","Note added, but the evidence paints a different picture."))}
+/* --- itiraz --- */
+const _evt=window.evt;window.evt=function(){if($("#pn").style.display==="flex")return;_evt()};
+const _ask2=window.ask;window.ask=function(i){const q=C[ci].q[i],cf=q[3][0]==="⚠",now=Date.now(),rapid=lastAsk>0&&now-lastAsk<7000;lastAsk=now;_ask2(i);if(cf)react(.6);if((cf&&Math.random()<.55)||(rapid&&Math.random()<.4))setTimeout(()=>obj(i,cf),1700)};
+function obj(i,cf){if($("#pn").style.display==="flex"||over||curS!=="court")return;const def=C[ci].q[i][0]==="d";OB=i;tone(300,.2,"square",.12);react(.5);pnl("<h2>"+L("İtiraz!","Objection!")+"</h2><p><b>"+(def?L("Savunma Avukatı","Defense Counsel"):L("Savcı","Prosecutor"))+":</b> "+L("“İtiraz ediyorum, sayın yargıç!” "+(cf?"Soru, çelişkiye düşürmek için yönlendirici.":"Sorular üst üste geliyor; baskı yapılıyor."),"“Objection, Your Honor!” "+(cf?"The question is leading toward a contradiction.":"The questions come back to back; this is badgering."))+"</p><button class='go' onclick='objA(1)'>"+L("İtiraz Kabul Edildi","Objection Sustained")+"</button> <button onclick='objA(0)'>"+L("İtiraz Reddedildi","Objection Overruled")+"</button>")}
+function objA(y){const i=OB,c=C[ci],q=c.q[i];closeP();if(y){const k=notes.indexOf(q[3]);if(k>-1)notes.splice(k,1);asked.delete(i);if(q[4]!=null&&![...asked].some(j=>c.q[j][4]===q[4]))unl.delete(q[4]);notes.push(L("⚖ İtiraz kabul edildi: ","⚖ Objection sustained: ")+q[1]+L(" (ifade kayıttan çıkarıldı)"," (testimony struck)"));press=Math.max(0,press-8);rep=c100(rep+1);say(L("Yargıç","Judge"),L("İtiraz kabul edildi; ifade kayıttan çıkarıldı.","Sustained; the testimony is struck."));qs(q[0])}else{tn++;press=Math.min(100,press+8);mind=c100(mind-2);if(tn>=3)risk=c100(risk+3);react(.9);say(L("Yargıç","Judge"),L("İtiraz reddedildi; sorgu devam ediyor.","Overruled; proceed."))}hud();if(risk>=100)fin();else chk()}
+/* --- karar: sabıka, kamuoyu baskısı, karşılaştırma --- */
+window.decide=function(){const r=document.querySelector("input[name=v]:checked");if(!r)return;const v=+r.value,l=$("#ls").value,c=C[ci],R0=REC[ci],pr=R0[0],mul=pr?1.5:1,am=+$("#amn").value,yr=+$("#yrn").value,hr=+$("#hrn").value,L0=LR[l]||{},rep0=rep,risk0=risk;let d=0,m=[];const lv=[0,1,2,3,4,2,1,2][v],lo=l===c.l,inr=(a,x)=>!!a&&x>=a[0]&&x<=Math.ceil(a[1]*mul);
+let rg=true;if(v===1)rg=inr(L0.f,am);else if(v===2)rg=inr(L0.y,yr);else if(v===3)rg=(l==="M9"&&yr>=8&&yr<=25)||(l==="M12"&&yr>=15&&yr<=30)||(pr&&!!L0.y&&yr>=L0.y[0]&&yr<=Math.ceil(L0.y[1]*1.5));else if(v===4)rg=(l==="M9"||l==="M12")&&!!c.cap&&unl.size>=3;else if(v===5)rg=inr(L0.f,am)&&inr(L0.y,yr);else if(v===6)rg=inr(L0.k,hr);else if(v===7)rg=inr(L0.f,am)&&inr(L0.y,yr)&&inr(L0.k,hr);
+const vo=lv===c.v||lv===c.alt||(pr&&v===3&&rg&&(c.v===1||c.v===2));
+if(asked.size<2){d+=10;m.push(L("Yeterli sorgu yapmadan karar verdin (+10)","You ruled without enough questioning (+10)"))}
+if(!rg){d+=v===4?50:20;m.push(v===4?L("İdam şartları oluşmadan idam verdin (+50)","Death penalty without its conditions (+50)"):L("Ceza yasadaki aralık/şartın dışında (+20)","Sentence outside the legal range/condition (+20)"))}
+if(v===3&&!pr&&l!=="M9"&&l!=="M12"){d+=10;m.push(L("Sabıka şartı olmadan ağırlaştırılmış ceza (+10)","Aggravated sentence without a recidivism condition (+10)"))}
+if(vo&&lo&&rg){d-=10;m.push(L("Doğru delil, yasa ve ceza (-10)","Right evidence, law and sentence (-10)"))}else{if(!vo){if(lv>c.v){const x=lv>=3?35:25;d+=x;m.push(L("Delillerin desteklemediği ağır karar (+","Heavy ruling unsupported by evidence (+")+x+")")}else{const x=c.v>=2?25:15;d+=x;m.push((c.v>=2?L("Ağır suçu örtbas edecek kadar hafif bıraktın","So lenient you covered up a grave crime"):L("Delil karşısında yetersiz karar","Insufficient ruling given the evidence"))+" (+"+x+")")}}if(!lo){d+=15;m.push(L("Dayanak yasa maddesi hatalı (+15)","Wrong legal basis (+15)"))}}
+if(lkOk>=2){d-=3;m.push(L("Delil bağlantılarını doğru kurdun (-3)","You linked the evidence correctly (-3)"))}else if(lkBad>=2){d+=5;m.push(L("Hatalı delil bağlantıları (+5)","Faulty evidence links (+5)"))}
+if(mind<30&&d>0){d+=5;m.push(L("Yorgun yargıç hataları büyüttü (+5)","A tired judge magnified mistakes (+5)"))}
+let kd=0;if(c.g&&lv>=2){kd=(lv>=3?40:25)*(secOn?.4:1)+(bribed?20:0);kill=c100(kill+kd);m.push(L("Çete intikam planlıyor: öldürülme riski +","The gang plans revenge: assassination risk +")+Math.round(kd))}
+const ok=d<=0;if(ok)rep=c100(rep+12);else{rep=c100(rep-(d>20?20:10));wrong.push({n:c.t,m:"Seçimin: "+VTX[v]+" / "+l+". Doğrusu: "+VTX[c.v]+" / "+c.l+". "+m.join("; ")})}
+const pb=R0[5],mu=press>60?1.5:1;let pr2,fm=0;if(lv<pb){pr2=-6;fm=-4;m.push(L("Kamuoyu daha ağır ceza bekliyordu: itibar ve aile huzuru zedelendi","The public expected a harsher sentence: reputation and family peace suffered"))}else if(lv>pb){pr2=-3;m.push(L("Halk kararı fazla sert buldu","The public found the ruling too harsh"))}else{pr2=4;fm=2;m.push(L("Karar kamuoyunun beklentisiyle örtüştü","The ruling matched public expectation"))}
+rep=c100(rep+pr2*mu);fam=c100(fam+fm*mu);mind=c100(mind+(ok?3:-8));risk=c100(risk+d);
+Object.assign(DL,{t:c.t,ok:+ok,g:c.g?1:0,lv,dr:rep-rep0,dk:risk-risk0});if(ok)CR.ok++;else CR.bad++;CR.list.push({t:c.t,ok,m:m.join("; ")});
+closeP();$("#qs").style.display="none";gavelT=0;aim("vd");react(lv>=3||c.g?1.6:1);hud();
+setTimeout(()=>{ok?good():bad();if(risk>=100)return fin();if(chk())return;pnl("<h2>"+(ok?L("Karar isabetli","Sound verdict"):L("Karar hatalı","Flawed verdict"))+"</h2><p>"+m.join("<br>")+"</p><div class='card'>"+c.e+"</div><p><button class='go' onclick='next()'>"+(ci>=C.length-1?L("Görevi Tamamla","Finish Duty"):L("Eve Dön","Go Home"))+"</button></p>")},900)};
+/* --- sabah gazetesi --- */
+const _brb=window.brb;window.brb=function(y){DL.br=y?1:-1;if(y)CR.br++;_brb(y)};
+const _evA=window.evA;window.evA=function(n){const e=ev1;_evA(n);if(e===EVS[0])DL.thr++;if(e===EVS[4])DL.mob++;if(e===EVS[1]){DL.br=n===1?1:-1;if(n===1)CR.br++}};
+function paper(){const d=new Date(2026,11,18+dayN),s=n=>(n>0?"+":"")+n,hd=DL.br===1&&DL.dk>0?["Kürsüde Skandal","Scandal on the Bench"]:DL.g&&DL.ok&&DL.lv>=2?["Mafya Davasında Şok Karar","Shock Ruling in Mob Trial"]:DL.g&&!DL.ok?["Mafya Davasında Şüpheli Karar","Suspicious Ruling in Mob Trial"]:kill>60?["Yargıca Suikast Tehdidi","Assassination Threat Against Judge"]:DL.ok?["Adaletin Terazisi Şaşmadı","The Scales of Justice Held"]:["Yargıç Mercek Altında","Judge Under Scrutiny"],
+md=kill>60?["karanlık","dark"]:risk>50?["gergin","tense"]:["sakin","calm"];
+const body=[L("Dün “"+DL.t+"” davasında verilen karar "+(DL.ok?"hukuka uygun bulundu.":"tartışma yarattı."),"Yesterday’s ruling in “"+DL.t+"” was "+(DL.ok?"seen as lawful.":"widely disputed.")),DL.br===1?L("Kulislerde rüşvet iddiaları dolaşıyor.","Bribery rumors swirl."):DL.br===-1?L("Yargıcın rüşvet teklifini reddettiği konuşuluyor.","The judge reportedly refused a bribe."):"",DL.thr?L("Tehdit mesajları basına sızdı.","Threatening messages leaked to the press."):"",DL.mob?L("Mafyanın yargıca ‘koruma’ teklif ettiği iddia ediliyor.","The mob allegedly offered the judge ‘protection’."):"",L("İtibar %"+rep+" ("+s(DL.dr)+"), soruşturma %"+risk+" ("+s(DL.dk)+").","Reputation "+rep+"% ("+s(DL.dr)+"), investigation "+risk+"% ("+s(DL.dk)+").")].filter(Boolean).join(" ");
+pnl("<div style='background:#efe5c8;color:#1a1208;padding:16px;font-family:Georgia,serif'><div style='border-bottom:3px double #1a1208;text-align:center'><h1 style='color:#1a1208;margin:0'>"+L("SABAH GAZETESİ","MORNING GAZETTE")+"</h1><small>"+L("Sayı ","Issue ")+(1000+dayN)+" · "+d.toLocaleDateString(LANG==="en"?"en-GB":"tr-TR",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+"</small></div><h2 style='color:#8b1a10'>"+L(hd[0],hd[1])+"</h2><p>"+body+"</p><p><i>"+L("Günün havası: ","Mood of the day: ")+L(md[0],md[1])+"</i></p></div><p><button class='go' onclick='paperGo()'>"+L("Güne Başla","Start the Day")+"</button></p>")}
+function paperGo(){PD=true;closeP();newDay()}
+const _nd3=window.newDay;window.newDay=function(){if(!PD&&!over&&curS==="home"){paper();return}PD=false;_nd3();DL.br=0;DL.thr=0;DL.mob=0};
+/* --- salon: kalabalık yoğunluğu, tepkiler, baskı --- */
+const _op=window.open;window.open=function(){_op();crowd.children.forEach(g=>{if(g.userData.r===undefined)g.userData.r=Math.random();g.visible=g.userData.r<[0,.35,.7,1][REC[ci][6]]});press=15+REC[ci][6]*15+(C[ci].g?20:0);tn=0;lastAsk=0;LKS=[];lkOk=lkBad=0;fpg=0};
+function react(a){amp=Math.max(amp,a);fl=Math.max(fl,a*.8);babble(1.4,Math.random()<.5)}
+(function an(){requestAnimationFrame(an);const t=performance.now()/1000;amp*=.97;fl*=.95;crowd.children.forEach((g,i)=>{g.position.y=.4+Math.abs(Math.sin(t*9+i))*amp*.18;g.rotation.z=Math.sin(t*7+i*2)*amp*.12});if(!over&&curS==="court")spot.intensity=1.6+Math.sin(t*30)*fl*.4;if(amp>.2)cam.position.x+=Math.sin(t*55)*amp*.02})();
+const _h3=window.hud;window.hud=function(){_h3();if(curS==="court")$("#chip").textContent+=" · "+L("Baskı %","Pressure %")+press};
+/* --- kariyer raporu --- */
+function career(){const e=$("#ei"),h=e.querySelector("h1"),p=e.querySelector("p"),sc=Math.max(0,CR.ok*100-CR.bad*60+rep*2-risk-Math.round(kill/2)+Math.round(mind/2)),ti=rep>=70&&risk<30&&CR.ok>0&&CR.ok>=CR.bad*2?["Adil Yargıç","Just Judge"]:CR.br>0&&risk>=40?["Satılık Kürsü","Bench for Sale"]:mind<=25?["Kırılgan Zihin","Fragile Mind"]:kill>=60?["Hedefteki Yargıç","Judge in the Crosshairs"]:["Temkinli Hukukçu","Cautious Jurist"];
+e.innerHTML=(h?h.outerHTML:"")+(p?p.outerHTML:"")+"<h2>"+L("Kariyer Raporu","Career Report")+"</h2><h2 style='color:var(--p)'>"+L(ti[0],ti[1])+"</h2><div class='card'>"+L("Adalet puanı: ","Justice score: ")+"<b>"+sc+"</b><br>"+L("İtibar %","Reputation ")+rep+" · "+L("Soruşturma %","Investigation ")+risk+" · "+L("Akıl sağlığı %","Mental health ")+mind+" · "+L("Öldürülme riski %","Assassination risk ")+kill+"</div><div class='card'>"+L("Doğru hükmedilen: ","Correct rulings: ")+CR.ok+" · "+L("Hatalı: ","Flawed: ")+CR.bad+" · "+L("Kabul edilen rüşvet: ","Bribes taken: ")+CR.br+"</div>"+CR.list.map(x=>"<div class='card' style='text-align:left'>"+(x.ok?"✔ ":"✘ ")+"<b>"+x.t+"</b>"+(x.ok?"":"<br>"+x.m)+"</div>").join("")+"<button class='go' onclick='location.reload()'>"+L("Yeniden Başla","Restart")+"</button>";addLoad()}
+const _f2=window.fin;window.fin=function(w){_f2(w);career()};const _e2=window.endG;window.endG=function(h,m){const r=_e2(h,m);career();return r};
+/* --- kaydet (duruşma dahil), ses, kısayollar --- */
+function saveG(){try{localStorage.setItem("yargic-save",JSON.stringify({ci,dayN,cash,bank,mind,kill,fam,secOn,risk,rep,wrong,debt,CR,press,bribed,cs:curS==="court",asked:[...asked],unl:[...unl],notes}));say(L("Kayıt","Save"),L("Oyun kaydedildi (Gün ","Game saved (Day ")+dayN+")");good()}catch(e){say(L("Kayıt","Save"),L("Kayıt yapılamadı.","Could not save."))}}
+function loadG(){let s;try{s=JSON.parse(localStorage.getItem("yargic-save"))}catch(e){}if(!s)return;({ci,dayN,cash,bank,mind,kill,fam,secOn,risk,rep}=s);wrong=s.wrong||[];debt=s.debt||0;over=false;drunk=0;if(s.CR)Object.assign(CR,s.CR);A();["#intro","#end"].forEach(x=>$(x).style.display="none");spot.intensity=1.6;lampL.intensity=lampR.intensity=.6;if(s.cs){setScene("court");open();closeP();asked=new Set(s.asked);unl=new Set(s.unl);notes=s.notes||[];bribed=s.bribed||0;press=s.press||30;hud()}else goHome()}
+const nb=$("#start").nextElementSibling;if(nb&&nb.tagName==="BUTTON")nb.onclick=loadG;
+$("#bar").insertAdjacentHTML("beforeend","<button onclick='saveG()'>Kaydet</button>");
+const _A=window.A;window.A=function(){return MUTE?null:_A()};
+$("#hud").insertAdjacentHTML("beforeend","<button id='mt' aria-label='sound' style='padding:4px 10px'>🔊</button>");
+function mute(){MUTE=!MUTE;$("#mt").textContent=MUTE?"🔇":"🔊"}$("#mt").onclick=mute;
+$("#opts").insertAdjacentHTML("afterend","<p><small>Kısayollar: 1–7 paneller · S kaydet · M ses</small></p>");
+addEventListener("keydown",e=>{const t=e.target.tagName;if(t==="INPUT"||t==="SELECT"||t==="TEXTAREA"||e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase(),live=$("#intro").style.display==="none"&&!over;if(k==="m")mute();else if(live&&k==="s"&&curS!=="bar")saveG();else if(live&&curS==="court"){const mp={1:"hall",2:"p",3:"d",4:"file",5:"ev",6:"law",7:"vd"}[k];if(mp)act(mp)}if($("#pn").style.display==="flex"&&$("#pb").querySelector("[onclick*=pFile]")){if(e.key==="ArrowRight")pFile(Math.min(4,fpg+1));if(e.key==="ArrowLeft")pFile(Math.max(0,fpg-1))}});
+</script>
+</body>
+</html>
